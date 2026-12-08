@@ -8,6 +8,11 @@
 import { STORAGE_PREFIX } from '../../../shared/storage'
 
 export const MARKET_API = 'https://api.warframe.market'
+/** Proxy set at build time (repository variable WFM_PROXY_URL). The URL saved in Settings wins. */
+export const DEFAULT_PROXY: string = (import.meta.env?.VITE_WFM_PROXY as string | undefined) ?? ''
+export const effectiveProxy = (saved: string) => saved || DEFAULT_PROXY
+/** True when the error means the browser could not reach the API at all (usually CORS). */
+export const isBlockedError = (e: unknown) => e instanceof MarketError && e.kind === 'network'
 const CACHE_KEY = `${STORAGE_PREFIX}cache:wfm`
 const PRICE_TTL = 15 * 60 * 1000
 const STATS_TTL = 24 * 60 * 60 * 1000

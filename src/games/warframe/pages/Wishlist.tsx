@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge, Empty, formatDuration } from '../../../shared/ui'
-import { ItemLink, MarketLink, Plat, useDbCtx, usePrices } from '../components/common'
+import { BlockedHint, ItemLink, MarketLink, Plat, useDbCtx, usePrices } from '../components/common'
 import { computeNeeds, type ItemNeeds } from '../logic/crafting'
 import { fetchResurgence } from '../logic/market'
 import { useWf, wfSnapshot } from '../store/store'
@@ -37,7 +37,7 @@ export function Wishlist() {
   )
   const byId = new Map(summary.perItem.map((n) => [n.id, n]))
   const allSlugs = summary.perItem.flatMap((n) => missingSlugs(db, n).map(([s]) => s))
-  const { prices: priceMap, pending } = usePrices(allSlugs, prices)
+  const { prices: priceMap, pending, blocked } = usePrices(allSlugs, prices)
   const platFor = (n: ItemNeeds) => {
     let total = 0
     let known = true
@@ -67,7 +67,12 @@ export function Wishlist() {
             {prices ? (pending > 0 ? `Loading prices… (${pending})` : 'Prices loaded') : 'Load market prices'}
           </button>
         </div>
-        <p className="text-xs text-zinc-500">Drag rows (or use ▲▼) to set priorities. Parts you own go to the highest item first.</p>
+        {blocked && (
+          <p className="card">
+            <BlockedHint long />
+          </p>
+        )}
+        <p className="text-xs text-oro-500">Drag rows (or use ▲▼) to set priorities. Parts you own go to the highest item first.</p>
         {store.wishlist.map((id, idx) => {
           const item = db.itemById.get(id)
           if (!item) return null
@@ -88,8 +93,8 @@ export function Wishlist() {
               className={`card flex flex-wrap items-center gap-3 ${owned ? 'opacity-50' : ''}`}
               data-testid="wish-row"
             >
-              <span className="cursor-grab text-zinc-600">⋮⋮</span>
-              <span className="w-6 text-zinc-500">{idx + 1}</span>
+              <span className="cursor-grab text-oro-600">⋮⋮</span>
+              <span className="w-6 text-oro-500">{idx + 1}</span>
               <div className="min-w-48 flex-1">
                 <ItemLink item={item} />
                 <div className="mt-1 flex flex-wrap gap-1">
@@ -101,7 +106,7 @@ export function Wishlist() {
                 </div>
               </div>
               {n && !n.notCraftable && (
-                <div className="text-xs text-zinc-400">
+                <div className="text-xs text-oro-400">
                   <div>
                     {n.blueprints.size + n.parts.size + n.items.size} part(s) to get · {n.credits.toLocaleString()} cr · {formatDuration(n.time)}
                   </div>
@@ -159,12 +164,12 @@ export function Wishlist() {
         </div>
         <div className="card text-sm" data-testid="missing-resources">
           <h2 className="mb-2 font-semibold">Missing resources</h2>
-          {!missingRes.length && <p className="text-emerald-400">You have every resource needed.</p>}
+          {!missingRes.length && <p className="text-emerald-700">You have every resource needed.</p>}
           <ul className="space-y-0.5">
             {missingRes.map(([id, r]) => (
               <li key={id} className="flex justify-between gap-2">
                 <span>{db.resources[id]?.name ?? id}</span>
-                <span className="tabular-nums text-red-300">−{r.missing.toLocaleString()}</span>
+                <span className="tabular-nums text-red-700">−{r.missing.toLocaleString()}</span>
               </li>
             ))}
           </ul>

@@ -133,11 +133,11 @@ export function Builder() {
         <ItemIcon item={item} size={48} />
         <div>
           <h1 className="text-xl font-semibold">
-            <Link to={itemPath(item.id)} className="text-zinc-100">
+            <Link to={itemPath(item.id)} className="text-oro-100">
               {item.name}
             </Link>
           </h1>
-          <div className="text-xs text-zinc-400">
+          <div className="text-xs text-oro-400">
             {item.type} · rank {item.rank}
             {formaGated && ' (each forma adds 2 ranks, 30 → 40)'}
           </div>
@@ -198,30 +198,30 @@ export function Builder() {
               mods={normalMods}
             />
           ))}
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-oro-500">
             Slot polarities start from the item's innate polarities; change them to match the polarities you already set with formas.
           </p>
         </div>
 
         <aside className="space-y-4">
           <div className="card space-y-2" data-testid="forma-result">
-            <div className="text-xs uppercase text-zinc-400">Formas needed</div>
-            <div className="text-4xl font-bold text-amber-400" data-testid="forma-count">
+            <div className="text-xs uppercase text-oro-400">Formas needed</div>
+            <div className="font-display text-5xl font-bold text-gold-600" data-testid="forma-count">
               {result.feasible ? result.formas : '✕'}
             </div>
-            {!result.feasible && <p className="text-sm text-red-300">This build does not fit even with every slot polarized. Lower some ranks or remove a mod.</p>}
+            {!result.feasible && <p className="text-sm text-red-700">This build does not fit even with every slot polarized. Lower some ranks or remove a mod.</p>}
             <div className="text-sm">
               Capacity: <b>{result.used}</b> / {result.capacity} ({result.free >= 0 ? `${result.free} free` : `${-result.free} over`})
             </div>
             {formaGated && result.formas > result.polarizations && (
-              <p className="text-xs text-zinc-400">{result.formas - result.polarizations} forma(s) only to gain ranks (capacity).</p>
+              <p className="text-xs text-oro-400">{result.formas - result.polarizations} forma(s) only to gain ranks (capacity).</p>
             )}
             <h3 className="pt-2 text-sm font-medium">Polarize</h3>
             <ul className="space-y-1 text-sm">
               {result.special && result.special.from !== result.special.to && (
                 <li>
                   {layout.special === 'aura' ? 'Aura' : 'Stance'}: <Pol p={result.special.from} /> → <Pol p={result.special.to} />
-                  <span className="text-xs text-zinc-500"> ({layout.special} forma)</span>
+                  <span className="text-xs text-oro-500"> ({layout.special} forma)</span>
                 </li>
               )}
               {result.exilus && result.exilus.from !== result.exilus.to && (
@@ -236,14 +236,14 @@ export function Builder() {
                   </li>
                 ) : null,
               )}
-              {result.feasible && result.polarizations === 0 && <li className="text-emerald-400">Nothing to polarize.</li>}
+              {result.feasible && result.polarizations === 0 && <li className="text-emerald-700">Nothing to polarize.</li>}
             </ul>
             <h3 className="pt-2 text-sm font-medium">Mod placement</h3>
-            <ul className="space-y-0.5 text-xs text-zinc-300">
+            <ul className="space-y-0.5 text-xs text-oro-300">
               {result.slots.map((s, j) =>
                 s.mod !== null ? (
                   <li key={j} className="flex items-center gap-1">
-                    <Pol p={s.to} /> {modById.get(chosen[s.mod].bm.modId)?.name} <span className="ml-auto tabular-nums text-zinc-400">{s.cost}</span>
+                    <Pol p={s.to} /> {modById.get(chosen[s.mod].bm.modId)?.name} <span className="ml-auto tabular-nums text-oro-400">{s.cost}</span>
                   </li>
                 ) : null,
               )}
@@ -272,7 +272,7 @@ export function Builder() {
               )}
               {isSaved && (
                 <button
-                  className="btn btn-sm text-red-300"
+                  className="btn btn-sm text-red-700"
                   onClick={() => {
                     store.deleteBuild(draft.id)
                     navigate(`/warframe/builder?item=${encodeURIComponent(item.id)}`)
@@ -334,8 +334,8 @@ function SlotRow({
     if (m) onMod({ modId: m.id, rank: m.max })
   }
   return (
-    <div className="flex flex-wrap items-center gap-2 border-t border-zinc-800 pt-2 text-sm" data-testid="slot-row">
-      <span className="w-14 text-xs text-zinc-400">{label}</span>
+    <div className="flex flex-wrap items-center gap-2 border-t border-oro-800 pt-2 text-sm" data-testid="slot-row">
+      <span className="w-14 text-xs text-oro-400">{label}</span>
       <select value={pol} onChange={(e) => onPol(e.target.value)} aria-label={`${label} polarity`} className="w-28">
         <option value="">no polarity</option>
         {POLARITIES.map((p) => (
@@ -363,7 +363,7 @@ function SlotRow({
               </option>
             ))}
           </select>
-          <span className="w-10 text-right text-xs tabular-nums text-zinc-400" title="Base drain at this rank">
+          <span className="w-10 text-right text-xs tabular-nums text-oro-400" title="Base drain at this rank">
             {mod.aura || mod.stance ? `+${Math.abs(mod.drain) + bm.rank}` : Math.abs(mod.drain) + bm.rank}
           </span>
           <button className="btn btn-sm" onClick={() => commit('')} aria-label={`Clear ${label}`}>
@@ -383,8 +383,8 @@ function ItemPicker({ items, value, onChange, onPick }: { items: WfItem[]; value
       <ul className="space-y-1">
         {hits.map((i) => (
           <li key={i.id}>
-            <button className="flex items-center gap-2 text-left text-sm hover:text-amber-300" onClick={() => onPick(i.id)}>
-              <ItemIcon item={i} size={24} /> {i.name} <span className="text-xs text-zinc-500">{i.type}</span>
+            <button className="flex items-center gap-2 text-left text-sm hover:text-gold-700" onClick={() => onPick(i.id)}>
+              <ItemIcon item={i} size={24} /> {i.name} <span className="text-xs text-oro-500">{i.type}</span>
             </button>
           </li>
         ))}

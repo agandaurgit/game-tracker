@@ -1,20 +1,108 @@
 @import "tailwindcss";
 
+/* ---------- Orokin palette ----------
+   oro-*  : ivory -> umber scale. Inverted on purpose: 950 is the page background, 100 the main text.
+   gold-* : Orokin gold.
+   void-* : luminous cyan accent. */
+@theme {
+  --color-oro-50: #17130c;
+  --color-oro-100: #241e14;
+  --color-oro-200: #33291b;
+  --color-oro-300: #463a28;
+  --color-oro-400: #6b5c42;
+  --color-oro-500: #877657;
+  --color-oro-600: #a8977a;
+  --color-oro-700: #d6c59a;
+  --color-oro-800: #e9dfc4;
+  --color-oro-900: #fbf8ef;
+  --color-oro-950: #f4eedf;
+
+  --color-gold-200: #f1e2b3;
+  --color-gold-300: #e4c97f;
+  --color-gold-400: #d6b25c;
+  --color-gold-500: #c49b3f;
+  --color-gold-600: #a9832f;
+  --color-gold-700: #876520;
+  --color-gold-800: #664b16;
+
+  --color-void-300: #9cf0f7;
+  --color-void-400: #5fe3f0;
+  --color-void-500: #21c4d8;
+  --color-void-600: #0e9ab0;
+  --color-void-700: #0a7487;
+
+  --font-display: "Cinzel", "Trajan Pro", Georgia, serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+
 @layer base {
-  html { color-scheme: dark; }
-  body { @apply bg-zinc-950 text-zinc-100 antialiased; }
-  input, select, textarea { @apply bg-zinc-900 border border-zinc-700 rounded px-2 py-1 text-sm; }
-  input[type="checkbox"] { @apply w-4 h-4 p-0 accent-amber-500 cursor-pointer; }
+  html { color-scheme: light; }
+  body {
+    @apply bg-oro-950 text-oro-100 antialiased;
+    background-image:
+      radial-gradient(ellipse at 50% -10%, rgb(228 201 127 / 0.35), transparent 60%),
+      radial-gradient(ellipse at 100% 100%, rgb(95 227 240 / 0.12), transparent 50%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Cg fill='none' stroke='%23c49b3f' stroke-opacity='0.09' stroke-width='1'%3E%3Cpath d='M40 4 L76 40 L40 76 L4 40 Z'/%3E%3Cpath d='M40 18 L62 40 L40 62 L18 40 Z'/%3E%3Ccircle cx='40' cy='40' r='3'/%3E%3C/g%3E%3C/svg%3E");
+    background-attachment: fixed;
+  }
+  h1, h2, h3 { @apply font-display tracking-wide text-oro-200; }
+  h1 { @apply uppercase tracking-[0.12em]; }
+  input, select, textarea {
+    @apply rounded border border-oro-700 bg-oro-900 px-2 py-1 text-sm text-oro-100 placeholder:text-oro-600;
+    @apply focus:border-void-500 focus:outline-none focus:ring-2 focus:ring-void-400/40;
+  }
+  input[type="checkbox"] { @apply h-4 w-4 cursor-pointer p-0 accent-gold-600; }
   button { @apply cursor-pointer; }
-  a { @apply text-amber-400 hover:underline; }
+  a { @apply text-gold-700 hover:text-void-700 hover:underline; }
+  code { @apply rounded bg-oro-800 px-1 text-[0.85em] text-oro-200; }
+  ::selection { background: rgb(95 227 240 / 0.35); }
 }
 
 @layer components {
-  .btn { @apply inline-flex items-center gap-1 rounded bg-zinc-800 px-3 py-1.5 text-sm hover:bg-zinc-700 disabled:opacity-40 disabled:cursor-not-allowed; }
-  .btn-primary { @apply bg-amber-600 text-black hover:bg-amber-500; }
+  .btn {
+    @apply inline-flex items-center gap-1 rounded border border-gold-500/60 bg-oro-900 px-3 py-1.5 text-sm text-oro-200 shadow-sm transition;
+    @apply hover:border-void-500 hover:text-void-700 hover:shadow-[0_0_10px_rgb(95_227_240/0.45)];
+    @apply disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-gold-500/60 disabled:hover:shadow-none;
+  }
+  .btn-primary {
+    @apply border-gold-700 text-oro-50;
+    background-image: linear-gradient(180deg, var(--color-gold-300), var(--color-gold-500));
+  }
+  .btn-primary:hover:not(:disabled) { @apply text-oro-50; box-shadow: 0 0 12px rgb(95 227 240 / 0.6); }
   .btn-sm { @apply px-2 py-0.5 text-xs; }
-  .card { @apply rounded-lg border border-zinc-800 bg-zinc-900/60 p-4; }
-  .badge { @apply inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide; }
-  .th { @apply px-2 py-1.5 text-left text-xs font-medium uppercase text-zinc-400; }
+
+  /* Card: ivory panel with a thin double gold frame and diamond corner ornaments */
+  .card {
+    @apply relative rounded-md border border-gold-500/50 bg-oro-900/85 p-4 backdrop-blur-[1px];
+    box-shadow:
+      inset 0 0 0 3px var(--color-oro-900),
+      inset 0 0 0 4px rgb(196 155 63 / 0.25),
+      0 2px 10px rgb(107 92 66 / 0.12);
+  }
+  .card::before, .card::after {
+    content: "";
+    position: absolute;
+    width: 7px;
+    height: 7px;
+    transform: rotate(45deg);
+    background: var(--color-gold-500);
+    box-shadow: 0 0 4px rgb(95 227 240 / 0.6);
+    pointer-events: none;
+  }
+  .card::before { top: -4px; left: -4px; }
+  .card::after { bottom: -4px; right: -4px; }
+
+  .badge { @apply inline-block rounded-sm border px-1.5 py-0.5 font-display text-[10px] font-semibold uppercase tracking-wider; }
+  .th { @apply px-2 py-1.5 text-left font-display text-[11px] font-semibold uppercase tracking-[0.12em] text-gold-700; }
   .td { @apply px-2 py-1 text-sm; }
+
+  /* Gold rule with a central diamond, used under the header */
+  .oro-rule {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--color-gold-500) 20%, var(--color-void-500) 50%, var(--color-gold-500) 80%, transparent);
+  }
+  .tab-active {
+    @apply text-oro-100;
+    box-shadow: inset 0 -2px 0 var(--color-void-500), 0 6px 10px -8px rgb(33 196 216 / 0.9);
+  }
 }

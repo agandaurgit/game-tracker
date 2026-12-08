@@ -24,22 +24,22 @@ export default function WarframeRoutes() {
   const { db, error } = useDb()
   return (
     <div className="mx-auto max-w-7xl px-4 pb-16">
-      <nav className="-mx-4 mb-4 flex gap-1 overflow-x-auto border-b border-zinc-800 px-4 py-2">
+      <nav className="-mx-4 mb-5 flex gap-1 overflow-x-auto border-b border-gold-500/30 px-4 py-2">
         {TABS.map(([path, label]) => (
           <NavLink
             key={path}
             end={path === ''}
-            to={`/warframe/${path}`}
+            to={path ? `/warframe/${path}` : "/warframe"}
             className={({ isActive }) =>
-              `whitespace-nowrap rounded px-3 py-1 text-sm hover:no-underline ${isActive ? 'bg-zinc-800 text-amber-300' : 'text-zinc-400 hover:text-zinc-100'}`
+              `whitespace-nowrap px-3 py-1 font-display text-[13px] font-semibold uppercase tracking-[0.14em] hover:no-underline ${isActive ? 'tab-active' : 'text-oro-400 hover:text-void-700'}`
             }
           >
             {label}
           </NavLink>
         ))}
       </nav>
-      {error && <div className="card text-red-300">Could not load the Warframe database: {error}</div>}
-      {!db && !error && <div className="p-8 text-zinc-400">Loading Warframe data…</div>}
+      {error && <div className="card text-red-700">Could not load the Warframe database: {error}</div>}
+      {!db && !error && <div className="p-8 text-oro-400">Loading Warframe data…</div>}
       {db && (
         <DbContext.Provider value={db}>
           <Routes>
@@ -53,7 +53,7 @@ export default function WarframeRoutes() {
             <Route path="builder" element={<Builder />} />
             <Route path="builder/:buildId" element={<Builder />} />
           </Routes>
-          <p className="mt-10 text-xs text-zinc-600">
+          <p className="mt-10 text-xs text-oro-600">
             Data: WFCD warframe-items {db.version} and warframe-public-export-plus, built {new Date(db.generatedAt).toLocaleDateString()}. Prices:
             warframe.market (PC). Not affiliated with Digital Extremes.
           </p>

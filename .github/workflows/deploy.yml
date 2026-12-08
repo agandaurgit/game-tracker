@@ -32,6 +32,8 @@ jobs:
       - run: npm run data
       - run: npm test
       - run: npm run build
+        env:
+          VITE_WFM_PROXY: ${{ vars.WFM_PROXY_URL }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

@@ -5,15 +5,22 @@ export function ProgressBar({ value, max, label }: { value: number; max: number;
   return (
     <div>
       {label && (
-        <div className="mb-1 flex justify-between text-xs text-zinc-400">
+        <div className="mb-1 flex justify-between text-xs text-oro-400">
           <span>{label}</span>
           <span>
             {value.toLocaleString()} / {max.toLocaleString()} ({pct.toFixed(0)}%)
           </span>
         </div>
       )}
-      <div className="h-2 overflow-hidden rounded bg-zinc-800">
-        <div className="h-full bg-amber-500" style={{ width: `${pct}%` }} />
+      <div className="h-2 overflow-hidden rounded-full border border-gold-500/40 bg-oro-800">
+        <div
+          className="h-full rounded-full"
+          style={{
+            width: `${pct}%`,
+            backgroundImage: 'linear-gradient(90deg, var(--color-gold-500), var(--color-gold-300) 60%, var(--color-void-400))',
+            boxShadow: pct > 0 ? '0 0 6px rgb(95 227 240 / 0.6)' : undefined,
+          }}
+        />
       </div>
     </div>
   )
@@ -56,12 +63,12 @@ export function Stepper({
 
 export function Badge({ children, tone = 'zinc' }: { children: ReactNode; tone?: 'zinc' | 'amber' | 'red' | 'green' | 'blue' | 'violet' }) {
   const tones = {
-    zinc: 'bg-zinc-700 text-zinc-200',
-    amber: 'bg-amber-500/20 text-amber-300',
-    red: 'bg-red-500/20 text-red-300',
-    green: 'bg-emerald-500/20 text-emerald-300',
-    blue: 'bg-sky-500/20 text-sky-300',
-    violet: 'bg-violet-500/20 text-violet-300',
+    zinc: 'border-oro-700 bg-oro-800 text-oro-300',
+    amber: 'border-gold-500 bg-gold-200 text-gold-800',
+    red: 'border-red-300 bg-red-50 text-red-800',
+    green: 'border-emerald-300 bg-emerald-50 text-emerald-800',
+    blue: 'border-void-500/50 bg-void-300/25 text-void-700',
+    violet: 'border-violet-300 bg-violet-50 text-violet-800',
   }
   return <span className={`badge ${tones[tone]}`}>{children}</span>
 }
@@ -69,15 +76,15 @@ export function Badge({ children, tone = 'zinc' }: { children: ReactNode; tone?:
 export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) {
   return (
     <div className="card">
-      <div className="text-xs uppercase text-zinc-400">{label}</div>
-      <div className="mt-1 text-2xl font-semibold tabular-nums">{value}</div>
-      {hint && <div className="mt-1 text-xs text-zinc-500">{hint}</div>}
+      <div className="font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-gold-700">{label}</div>
+      <div className="mt-1 font-display text-2xl font-semibold tabular-nums text-oro-100">{value}</div>
+      {hint && <div className="mt-1 text-xs text-oro-500">{hint}</div>}
     </div>
   )
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <div className="rounded border border-dashed border-zinc-700 p-6 text-center text-sm text-zinc-400">{children}</div>
+  return <div className="rounded border border-dashed border-gold-500/50 bg-oro-900/60 p-6 text-center text-sm text-oro-400">{children}</div>
 }
 
 export function formatDuration(seconds: number): string {

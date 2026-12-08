@@ -25,7 +25,7 @@ export function SettingsPage() {
       <h1 className="text-2xl font-semibold">Settings</h1>
       <section className="card space-y-3">
         <h2 className="font-semibold">Backup</h2>
-        <p className="text-sm text-zinc-400">
+        <p className="text-sm text-oro-400">
           Everything is saved in this browser. Export a JSON file regularly, and import it on another device to continue there.
         </p>
         <div className="flex flex-wrap gap-2">
@@ -44,7 +44,7 @@ export function SettingsPage() {
             onChange={(e) => e.target.files?.[0] && doImport(e.target.files[0])}
           />
         </div>
-        {msg && <p className="text-sm text-amber-300">{msg}</p>}
+        {msg && <p className="text-sm text-gold-700">{msg}</p>}
       </section>
       {GAMES.filter((g) => g.Settings).map((g) => {
         const S = g.Settings!

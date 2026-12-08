@@ -54,7 +54,7 @@ export function Dashboard() {
             const s = stats.byCat.get(c)
             if (!s) return null
             return (
-              <Link key={c} to={`/warframe/collection?cat=${encodeURIComponent(c)}`} className="block text-zinc-200 hover:no-underline">
+              <Link key={c} to={`/warframe/collection?cat=${encodeURIComponent(c)}`} className="block text-oro-200 hover:no-underline">
                 <ProgressBar label={`${c} — ${s.mastered}/${s.count} items`} value={s.done} max={s.total} />
               </Link>
             )
@@ -65,18 +65,18 @@ export function Dashboard() {
       <div className="grid gap-4 lg:grid-cols-3">
         <section className="card space-y-2">
           <h2 className="font-semibold">Owned, not mastered ({toLevel.length})</h2>
-          <p className="text-xs text-zinc-500">Free mastery: just level them up.</p>
+          <p className="text-xs text-oro-500">Free mastery: just level them up.</p>
           <ul className="space-y-1 text-sm">
             {toLevel.slice(0, 15).map((i) => (
               <li key={i.id} className="flex items-center justify-between gap-2">
-                <ItemLink item={i} /> <span className="text-xs text-zinc-500">{i.xp} XP</span>
+                <ItemLink item={i} /> <span className="text-xs text-oro-500">{i.xp} XP</span>
               </li>
             ))}
           </ul>
         </section>
         <section className="card space-y-2">
           <h2 className="font-semibold">All parts in hand ({craft.length})</h2>
-          <p className="text-xs text-zinc-500">Not owned yet and every blueprint/part is owned.</p>
+          <p className="text-xs text-oro-500">Not owned yet and every blueprint/part is owned.</p>
           <ul className="space-y-1 text-sm">
             {craft.slice(0, 15).map((n) => (
               <li key={n.id} className="flex items-center justify-between gap-2">

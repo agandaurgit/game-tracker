@@ -34,18 +34,18 @@ export function ItemDetail() {
             {item.prime && <Badge tone="amber">Prime</Badge>}
             {item.vaulted && <Badge tone="violet">Vaulted</Badge>}
           </h1>
-          <div className="text-sm text-zinc-400">
+          <div className="text-sm text-oro-400">
             {item.cat} · {item.type} · MR {item.mr} · rank {item.rank} · {item.xp.toLocaleString()} mastery XP
           </div>
           <div className="flex flex-wrap items-center gap-1 text-sm">
-            <span className="text-zinc-400">Polarities:</span>
+            <span className="text-oro-400">Polarities:</span>
             {item.aura && <Pol p={item.aura} title={`Aura: ${item.aura}`} />}
             {item.stance && <Pol p={item.stance} title={`Stance: ${item.stance}`} />}
             {item.exilus && <Pol p={item.exilus} title={`Exilus: ${item.exilus}`} />}
             {(item.pol ?? []).map((p, i) => (
               <Pol key={i} p={p} />
             ))}
-            {!item.pol?.length && !item.aura && !item.stance && <span className="text-zinc-500">none</span>}
+            {!item.pol?.length && !item.aura && !item.stance && <span className="text-oro-500">none</span>}
           </div>
           <div className="flex flex-wrap gap-3 text-sm">
             {item.wiki && (
@@ -101,7 +101,7 @@ export function ItemDetail() {
           </button>
         </div>
         {!recipe && (
-          <p className="text-sm text-zinc-400">
+          <p className="text-sm text-oro-400">
             No blueprint for this item (obtained from a quest, a Lich/Sister, a vendor, breeding…). See the wiki for how to get it.
           </p>
         )}
@@ -118,7 +118,7 @@ export function ItemDetail() {
                 </tr>
               </thead>
               <tbody>
-                <tr className="border-t border-zinc-800">
+                <tr className="border-t border-oro-800">
                   <td className="td">
                     {recipe.name}
                     <RelicList db={db} id={item.bp!} />
@@ -126,11 +126,11 @@ export function ItemDetail() {
                   <td className="td">
                     <Stepper value={store.bps[item.bp!] ?? 0} onChange={(v) => store.setBp(item.bp!, v)} label={recipe.name} />
                   </td>
-                  <td className="td text-xs text-zinc-500">
+                  <td className="td text-xs text-oro-500">
                     {formatDuration(recipe.time)} · {recipe.credits.toLocaleString()} cr
                   </td>
-                  <td className="td">{recipe.slug ? <PriceCell slug={recipe.slug} enabled={prices} /> : <span className="text-xs text-zinc-600">—</span>}</td>
-                  <td className="td text-zinc-400">{recipe.ducats ?? ''}</td>
+                  <td className="td">{recipe.slug ? <PriceCell slug={recipe.slug} enabled={prices} /> : <span className="text-xs text-oro-600">—</span>}</td>
+                  <td className="td text-oro-400">{recipe.ducats ?? ''}</td>
                 </tr>
                 {recipe.ing.map(([ing, count], idx) => (
                   <IngredientRow key={`${ing}-${idx}`} db={db} id={ing} count={count} prices={prices} />
@@ -159,7 +159,7 @@ function IngredientRow({ db, id, count, prices }: { db: Db; id: string; count: n
   if (subItem) {
     const owned = !!store.items[id]?.owned
     return (
-      <tr className="border-t border-zinc-800">
+      <tr className="border-t border-oro-800">
         <td className="td">
           <Link to={itemPath(id)}>{subItem.name}</Link> ×{count}
         </td>
@@ -177,14 +177,14 @@ function IngredientRow({ db, id, count, prices }: { db: Db; id: string; count: n
   if (part) {
     const sub = part.bp ? db.recipes[part.bp] : undefined
     return (
-      <tr className="border-t border-zinc-800 align-top">
+      <tr className="border-t border-oro-800 align-top">
         <td className="td">
           <div>
             {part.name} {count > 1 && `×${count}`}
           </div>
           <RelicList db={db} id={part.bp ?? id} />
           {sub && (
-            <div className="text-xs text-zinc-500">
+            <div className="text-xs text-oro-500">
               {sub.ing.map(([r, c]) => `${(db.resources[r] ?? db.parts[r])?.name ?? r} ×${c.toLocaleString()}`).join(', ')}
             </div>
           )}
@@ -193,25 +193,25 @@ function IngredientRow({ db, id, count, prices }: { db: Db; id: string; count: n
           {part.bp ? (
             <Stepper value={store.bps[part.bp] ?? 0} onChange={(v) => store.setBp(part.bp!, v)} label={`${part.name} blueprint`} />
           ) : (
-            <span className="text-xs text-zinc-600">—</span>
+            <span className="text-xs text-oro-600">—</span>
           )}
         </td>
         <td className="td">
           <Stepper value={store.parts[id] ?? 0} onChange={(v) => store.setPart(id, v)} label={`${part.name} built`} />
         </td>
-        <td className="td">{part.slug ? <PriceCell slug={part.slug} enabled={prices} /> : <span className="text-xs text-zinc-600">—</span>}</td>
-        <td className="td text-zinc-400">{part.ducats ?? ''}</td>
+        <td className="td">{part.slug ? <PriceCell slug={part.slug} enabled={prices} /> : <span className="text-xs text-oro-600">—</span>}</td>
+        <td className="td text-oro-400">{part.ducats ?? ''}</td>
       </tr>
     )
   }
   const res = db.resources[id]
   const have = store.resources[id] ?? 0
   return (
-    <tr className="border-t border-zinc-800">
+    <tr className="border-t border-oro-800">
       <td className="td">
         {res?.name ?? id} ×{count.toLocaleString()}
       </td>
-      <td className="td text-xs text-zinc-500">resource</td>
+      <td className="td text-xs text-oro-500">resource</td>
       <td className="td">
         <span className="inline-flex items-center gap-2 text-sm">
           stock:
@@ -223,7 +223,7 @@ function IngredientRow({ db, id, count, prices }: { db: Db; id: string; count: n
             onChange={(e) => store.setResource(id, Math.max(0, Number(e.target.value) || 0))}
             aria-label={`${res?.name ?? id} stock`}
           />
-          {have >= count ? <span className="text-emerald-400">✓</span> : <span className="text-red-400">−{(count - have).toLocaleString()}</span>}
+          {have >= count ? <span className="text-emerald-700">✓</span> : <span className="text-red-700">−{(count - have).toLocaleString()}</span>}
         </span>
       </td>
       <td className="td" />
@@ -245,11 +245,11 @@ export function RelicList({ db, id }: { db: Db; id: string }) {
         return (
           <span
             key={name}
-            className={`rounded px-1.5 py-0.5 text-[11px] ${r?.vaulted ? 'bg-zinc-800 text-zinc-500' : 'bg-emerald-900/40 text-emerald-300'}`}
+            className={`rounded px-1.5 py-0.5 text-[11px] ${r?.vaulted ? 'bg-oro-800 text-oro-500' : 'bg-emerald-100 text-emerald-700'}`}
             title={`${rarity}${r?.vaulted ? ' · vaulted' : ' · farmable'}${have ? ` · you own ${have}` : ''}`}
           >
             {name} <span className="opacity-70">{rarity[0]}</span>
-            {have > 0 && <b className="ml-1 text-amber-300">×{have}</b>}
+            {have > 0 && <b className="ml-1 text-gold-700">×{have}</b>}
           </span>
         )
       })}
@@ -267,12 +267,12 @@ export function NeedsView({
   resources: Record<string, number>
 }) {
   const nameOf = (id: string) => db.recipes[id]?.name ?? db.parts[id]?.name ?? db.itemById.get(id)?.name ?? db.resources[id]?.name ?? id
-  if (needs.notCraftable) return <p className="text-sm text-zinc-400">Not craftable from a blueprint.</p>
+  if (needs.notCraftable) return <p className="text-sm text-oro-400">Not craftable from a blueprint.</p>
   return (
     <div className="grid gap-4 text-sm md:grid-cols-3">
       <div>
-        <h3 className="mb-1 font-medium text-zinc-300">To obtain</h3>
-        {needs.blueprints.size + needs.parts.size + needs.items.size === 0 && <p className="text-emerald-400">Nothing — all parts owned.</p>}
+        <h3 className="mb-1 font-medium text-oro-300">To obtain</h3>
+        {needs.blueprints.size + needs.parts.size + needs.items.size === 0 && <p className="text-emerald-700">Nothing — all parts owned.</p>}
         <ul className="space-y-0.5">
           {[...needs.blueprints].map(([id, n]) => (
             <li key={id}>
@@ -292,14 +292,14 @@ export function NeedsView({
         </ul>
       </div>
       <div>
-        <h3 className="mb-1 font-medium text-zinc-300">Resources</h3>
+        <h3 className="mb-1 font-medium text-oro-300">Resources</h3>
         <ul className="space-y-0.5">
           {[...needs.resources].map(([id, n]) => {
             const have = resources[id] ?? 0
             return (
               <li key={id} className="flex justify-between gap-2">
                 <span>{nameOf(id)}</span>
-                <span className={have >= n ? 'text-emerald-400' : 'text-red-300'}>
+                <span className={have >= n ? 'text-emerald-700' : 'text-red-700'}>
                   {have.toLocaleString()} / {n.toLocaleString()}
                 </span>
               </li>
@@ -308,7 +308,7 @@ export function NeedsView({
         </ul>
       </div>
       <div>
-        <h3 className="mb-1 font-medium text-zinc-300">Cost</h3>
+        <h3 className="mb-1 font-medium text-oro-300">Cost</h3>
         <div>{needs.credits.toLocaleString()} credits</div>
         <div>~{formatDuration(needs.time)} of foundry time</div>
       </div>

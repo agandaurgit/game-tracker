@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { Empty } from '../../../shared/ui'
-import { MarketLink, Plat, PriceCell, useDbCtx, usePrices } from '../components/common'
+import { BlockedHint, MarketLink, Plat, PriceCell, useDbCtx, usePrices } from '../components/common'
 import { computeSurplus } from '../logic/crafting'
 import { useWf, wfSnapshot } from '../store/store'
 
@@ -20,7 +19,7 @@ export function Market() {
     const r = s.kind === 'bp' ? db.recipes[s.id] : db.parts[s.id]
     return { ...s, name: r?.name ?? s.id, slug: r?.slug, ducats: r?.ducats ?? 0 }
   })
-  const { prices, pending, errors } = usePrices(rows.flatMap((r) => (r.slug ? [r.slug] : [])), on)
+  const { prices, pending, errors, blocked } = usePrices(rows.flatMap((r) => (r.slug ? [r.slug] : [])), on)
   const totalPlat = rows.reduce((a, r) => a + (r.slug ? (prices.get(r.slug)?.sell ?? 0) * r.count : 0), 0)
   const totalDucats = rows.reduce((a, r) => a + r.ducats * r.count, 0)
 
@@ -62,21 +61,22 @@ export function Market() {
             {on ? (pending > 0 ? `Loading… (${pending})` : 'Prices loaded') : 'Load market prices'}
           </button>
         </div>
-        <p className="text-sm text-zinc-400">
+        <p className="text-sm text-oro-400">
           Blueprints and parts you own beyond what your not-yet-owned items need (an item you own or mastered no longer needs its parts).
         </p>
-        {errors > 0 && (
-          <p className="text-sm text-red-300">
-            {errors} price request(s) failed. If every request fails, your browser is probably blocked by warframe.market (CORS): set up the proxy in{' '}
-            <Link to="/settings">Settings</Link>.
+        {blocked ? (
+          <p className="card">
+            <BlockedHint long />
           </p>
+        ) : (
+          errors > 0 && <p className="text-sm text-red-700">{errors} price request(s) failed. Try again in a minute.</p>
         )}
         {!rows.length ? (
           <Empty>No surplus found. Record your blueprints and parts on item pages.</Empty>
         ) : (
-          <div className="overflow-x-auto rounded border border-zinc-800">
+          <div className="overflow-x-auto rounded-md border border-gold-500/40 bg-oro-900/85 shadow-sm">
             <table className="w-full min-w-[560px]">
-              <thead className="bg-zinc-900">
+              <thead className="bg-oro-800/70">
                 <tr>
                   <th className="th">Item</th>
                   <th className="th text-right">Qty</th>
@@ -88,10 +88,10 @@ export function Market() {
               </thead>
               <tbody>
                 {rows.map((r) => (
-                  <tr key={r.id} className="border-t border-zinc-800">
+                  <tr key={r.id} className="border-t border-oro-800">
                     <td className="td">{r.name}</td>
                     <td className="td text-right">{r.count}</td>
-                    <td className="td text-right text-amber-300">{r.ducats ? r.ducats * r.count : '—'}</td>
+                    <td className="td text-right text-gold-700">{r.ducats ? r.ducats * r.count : '—'}</td>
                     <td className="td text-right">
                       <Plat value={r.slug ? prices.get(r.slug)?.sell : null} />
                     </td>
@@ -105,10 +105,10 @@ export function Market() {
                 ))}
               </tbody>
               <tfoot>
-                <tr className="border-t border-zinc-700 font-semibold">
+                <tr className="border-t border-oro-700 font-semibold">
                   <td className="td">Total</td>
                   <td className="td" />
-                  <td className="td text-right text-amber-300">{totalDucats}</td>
+                  <td className="td text-right text-gold-700">{totalDucats}</td>
                   <td className="td text-right">
                     <Plat value={on ? totalPlat : null} />
                   </td>

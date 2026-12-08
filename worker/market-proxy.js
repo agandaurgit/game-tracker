@@ -21,10 +21,18 @@ export default {
     const url = new URL(request.url)
     if (!/^\/v[12]\//.test(url.pathname)) return new Response('Not found', { status: 404, headers: cors })
 
-    const upstream = await fetch(API + url.pathname + url.search, {
-      headers: { Accept: 'application/json', Platform: 'pc', Language: 'en', 'User-Agent': 'game-tracker-proxy' },
-      cf: { cacheTtl: 60, cacheEverything: true },
-    })
+    let upstream
+    try {
+      upstream = await fetch(API + url.pathname + url.search, {
+        headers: { Accept: 'application/json', Platform: 'pc', Language: 'en', 'User-Agent': 'game-tracker-proxy' },
+        cf: { cacheTtl: 60, cacheEverything: true },
+      })
+    } catch (e) {
+      return new Response(JSON.stringify({ error: `warframe.market unreachable: ${e}` }), {
+        status: 502,
+        headers: { ...cors, 'Content-Type': 'application/json' },
+      })
+    }
     const headers = new Headers(cors)
     headers.set('Content-Type', upstream.headers.get('Content-Type') || 'application/json')
     headers.set('Cache-Control', 'public, max-age=60')

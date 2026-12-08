@@ -118,11 +118,11 @@ export function Collection() {
           <option value="nonPrime">Non-prime only</option>
           <option value="vaulted">Vaulted primes</option>
         </select>
-        <span className="text-sm text-zinc-500">{rows.length} items</span>
+        <span className="text-sm text-oro-500">{rows.length} items</span>
       </div>
 
       {selected.size > 0 && (
-        <div className="sticky top-12 z-10 flex flex-wrap items-center gap-2 rounded border border-amber-600 bg-zinc-900 p-2 text-sm">
+        <div className="sticky top-12 z-10 flex flex-wrap items-center gap-2 rounded border border-gold-600 bg-oro-900 p-2 shadow-[0_0_12px_rgb(95_227_240/0.35)] text-sm">
           <span>{selected.size} selected:</span>
           <button className="btn btn-sm" onClick={() => bulk({ owned: true })}>
             Mark owned
@@ -154,9 +154,9 @@ export function Collection() {
         </div>
       )}
 
-      <div className="overflow-x-auto rounded border border-zinc-800">
+      <div className="overflow-x-auto rounded-md border border-gold-500/40 bg-oro-900/85 shadow-sm">
         <table className="w-full sm:min-w-[640px]">
-          <thead className="bg-zinc-900">
+          <thead className="bg-oro-800/70">
             <tr>
               <th className="th w-8">
                 <input type="checkbox" checked={allSelected} onChange={toggleAll} aria-label="Select all" />
@@ -175,7 +175,7 @@ export function Collection() {
               const s = states[i.id] ?? {}
               const wished = wishlist.includes(i.id)
               return (
-                <tr key={i.id} className="border-t border-zinc-800 hover:bg-zinc-900/60" data-testid="item-row">
+                <tr key={i.id} className="border-t border-oro-800 hover:bg-gold-200/40" data-testid="item-row">
                   <td className="td">
                     <input type="checkbox" checked={selected.has(i.id)} onChange={() => toggle(i.id)} aria-label={`Select ${i.name}`} />
                   </td>
@@ -188,8 +188,8 @@ export function Collection() {
                       {i.rank === 40 && <Badge tone="blue">R40</Badge>}
                     </span>
                   </td>
-                  <td className="td hidden text-zinc-400 sm:table-cell">{i.type}</td>
-                  <td className="td hidden text-center text-zinc-400 sm:table-cell">{i.mr}</td>
+                  <td className="td hidden text-oro-400 sm:table-cell">{i.type}</td>
+                  <td className="td hidden text-center text-oro-400 sm:table-cell">{i.mr}</td>
                   <td className="td text-center">
                     <input type="checkbox" checked={!!s.owned} onChange={(e) => setItem(i.id, { owned: e.target.checked })} aria-label={`${i.name} owned`} />
                   </td>
@@ -202,13 +202,13 @@ export function Collection() {
                     />
                   </td>
                   <td className="td text-center">
-                    <button className={s.fav ? 'text-amber-400' : 'text-zinc-600'} onClick={() => setItem(i.id, { fav: !s.fav })} aria-label={`${i.name} favorite`}>
+                    <button className={s.fav ? 'text-gold-600 drop-shadow-[0_0_3px_rgb(95_227_240/0.7)]' : 'text-oro-700'} onClick={() => setItem(i.id, { fav: !s.fav })} aria-label={`${i.name} favorite`}>
                       ★
                     </button>
                   </td>
                   <td className="td text-center">
                     <button
-                      className={wished ? 'text-amber-400' : 'text-zinc-600'}
+                      className={wished ? 'text-gold-600 drop-shadow-[0_0_3px_rgb(95_227_240/0.7)]' : 'text-oro-700'}
                       onClick={() => (wished ? removeWish(i.id) : addWish(i.id))}
                       aria-label={`${i.name} wishlist`}
                       title={wished ? 'Remove from wishlist' : 'Add to wishlist'}

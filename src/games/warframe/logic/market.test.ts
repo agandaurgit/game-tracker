@@ -51,3 +51,32 @@ describe('slugify', () => {
     expect(slugify("Kavasa Prime Kubrow Collar")).toBe('kavasa_prime_kubrow_collar')
   })
 })
+
+describe('fetchTop errors', () => {
+  it('reports a blocked (network/CORS) error', async () => {
+    const { fetchTop, isBlockedError } = await import('./market')
+    const orig = globalThis.fetch
+    globalThis.fetch = (() => Promise.reject(new TypeError('Failed to fetch'))) as typeof fetch
+    try {
+      await expect(fetchTop('blocked_test_item', '', true)).rejects.toSatisfy(isBlockedError)
+    } finally {
+      globalThis.fetch = orig
+    }
+  })
+  it('uses the proxy base URL when given', async () => {
+    const { fetchTop } = await import('./market')
+    const orig = globalThis.fetch
+    const calls: string[] = []
+    globalThis.fetch = ((url: string) => {
+      calls.push(url)
+      return Promise.resolve(new Response(JSON.stringify({ data: { sell: [{ platinum: 7 }], buy: [] } })))
+    }) as typeof fetch
+    try {
+      const top = await fetchTop('proxy_test_item', 'https://p.example.dev/', true)
+      expect(top.sell).toBe(7)
+      expect(calls[0]).toBe('https://p.example.dev/v2/orders/item/proxy_test_item/top')
+    } finally {
+      globalThis.fetch = orig
+    }
+  })
+})

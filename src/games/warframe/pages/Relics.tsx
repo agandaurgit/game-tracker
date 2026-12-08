@@ -44,8 +44,8 @@ export function Relics() {
             <input type="checkbox" checked={showVaulted} onChange={(e) => setShowVaulted(e.target.checked)} /> show vaulted relics I don't own
           </label>
         </div>
-        <p className="text-xs text-zinc-500">Relics you own come first, then farmable ones. R/U/C = rare/uncommon/common.</p>
-        {!targets.length && <p className="text-sm text-zinc-500">No relic drops a missing part (or every one is vaulted).</p>}
+        <p className="text-xs text-oro-500">Relics you own come first, then farmable ones. R/U/C = rare/uncommon/common.</p>
+        {!targets.length && <p className="text-sm text-oro-500">No relic drops a missing part (or every one is vaulted).</p>}
         <div className="space-y-2">
           {targets.slice(0, 80).map((t) => (
             <div key={t.relic} className="card py-2 text-sm">
@@ -55,10 +55,10 @@ export function Relics() {
                 {t.owned > 0 && <Badge tone="amber">You own {t.owned}</Badge>}
                 <MarketLink slug={db.relics[t.relic]?.slug} />
               </div>
-              <ul className="mt-1 text-zinc-300">
+              <ul className="mt-1 text-oro-300">
                 {t.wanted.map((w) => (
                   <li key={w.id}>
-                    {nameOf(w.id)} <span className="text-xs text-zinc-500">({w.rarity})</span>
+                    {nameOf(w.id)} <span className="text-xs text-oro-500">({w.rarity})</span>
                   </li>
                 ))}
               </ul>
@@ -75,13 +75,13 @@ export function Relics() {
             <div className="mb-1 flex items-center gap-2">
               <b>{name}</b>
               {db.relics[name].vaulted && <Badge tone="violet">Vaulted</Badge>}
-              <span className="text-xs text-zinc-500">
+              <span className="text-xs text-oro-500">
                 {db.relics[name].rewards.map(([id, r]) => `${nameOf(id)} (${r[0]})`).join(' · ')}
               </span>
             </div>
             <div className="flex flex-wrap gap-3">
               {REFINEMENTS.map((ref) => (
-                <span key={ref} className="flex items-center gap-1 text-xs text-zinc-400">
+                <span key={ref} className="flex items-center gap-1 text-xs text-oro-400">
                   {ref}
                   <Stepper value={store.relics[relicKey(name, ref)] ?? 0} onChange={(v) => store.setRelic(relicKey(name, ref), v)} label={`${name} ${ref}`} />
                 </span>
@@ -89,7 +89,7 @@ export function Relics() {
             </div>
           </div>
         ))}
-        {!ownedRelics.length && !searchHits.length && <p className="text-sm text-zinc-500">No relic recorded yet.</p>}
+        {!ownedRelics.length && !searchHits.length && <p className="text-sm text-oro-500">No relic recorded yet.</p>}
       </section>
     </div>
   )

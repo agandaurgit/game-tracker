@@ -27,7 +27,7 @@ export function Resources() {
   return (
     <div className="space-y-3">
       <h1 className="text-xl font-semibold">Resources</h1>
-      <p className="text-sm text-zinc-400">
+      <p className="text-sm text-oro-400">
         Enter your stock. “Needed” is the total for the items of your wishlist that you do not own yet (parts already built are not counted).
       </p>
       <div className="flex flex-wrap gap-2">
@@ -38,9 +38,9 @@ export function Resources() {
         </select>
         <input placeholder="Search…" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
-      <div className="overflow-x-auto rounded border border-zinc-800">
+      <div className="overflow-x-auto rounded-md border border-gold-500/40 bg-oro-900/85 shadow-sm">
         <table className="w-full min-w-[480px]">
-          <thead className="bg-zinc-900">
+          <thead className="bg-oro-800/70">
             <tr>
               <th className="th">Resource</th>
               <th className="th">My stock</th>
@@ -50,7 +50,7 @@ export function Resources() {
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.id} className="border-t border-zinc-800">
+              <tr key={r.id} className="border-t border-oro-800">
                 <td className="td">
                   <span className="inline-flex items-center gap-2">
                     <ItemIcon item={r} size={22} />
@@ -68,14 +68,14 @@ export function Resources() {
                   />
                 </td>
                 <td className="td text-right tabular-nums">{r.need ? r.need.toLocaleString() : '—'}</td>
-                <td className={`td text-right tabular-nums ${r.missing ? 'text-red-300' : 'text-emerald-400'}`}>
+                <td className={`td text-right tabular-nums ${r.missing ? 'text-red-700' : 'text-emerald-700'}`}>
                   {r.need ? (r.missing ? `−${r.missing.toLocaleString()}` : '✓') : ''}
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
-        {!rows.length && <p className="p-4 text-sm text-zinc-500">Nothing to show. Add items to your wishlist or switch the filter.</p>}
+        {!rows.length && <p className="p-4 text-sm text-oro-500">Nothing to show. Add items to your wishlist or switch the filter.</p>}
       </div>
     </div>
   )
