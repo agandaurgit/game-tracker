@@ -8,12 +8,12 @@ export function App() {
     <HashRouter>
       <div className="min-h-screen">
         <header className="sticky top-0 z-20 bg-oro-900/90 backdrop-blur">
-          <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-2">
+          <div className="mx-auto flex max-w-7xl items-center gap-2 px-4 py-2 sm:gap-4">
             <Link to="/" className="flex items-center gap-2 font-display text-lg font-bold uppercase tracking-[0.18em] text-oro-100 hover:text-oro-100 hover:no-underline">
               <span className="inline-block h-3 w-3 rotate-45 border border-gold-600 bg-gradient-to-br from-gold-300 to-gold-600 shadow-[0_0_6px_rgb(95_227_240/0.8)]" />
-              Game Tracker
+              <span className="hidden sm:inline">Game Tracker</span>
             </Link>
-            <nav className="flex gap-1">
+            <nav className="flex min-w-0 gap-1 overflow-x-auto">
               {GAMES.map((g) => (
                 <NavLink
                   key={g.id}
@@ -26,8 +26,8 @@ export function App() {
                 </NavLink>
               ))}
             </nav>
-            <NavLink to="/settings" className="ml-auto font-display text-sm uppercase tracking-widest text-oro-400 hover:text-void-700">
-              ⚙ Settings
+            <NavLink to="/settings" className="ml-auto shrink-0 font-display text-sm uppercase tracking-widest text-oro-400 hover:text-void-700" aria-label="Settings">
+              ⚙<span className="hidden sm:inline"> Settings</span>
             </NavLink>
           </div>
           <div className="oro-rule" />

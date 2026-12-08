@@ -23,6 +23,17 @@ Le site est reconstruit chaque jour par GitHub Actions avec les dernières versi
 
 Les prix viennent de l'API de [warframe.market](https://warframe.market) (PC), relevés toutes les 6 heures par le workflow **Price snapshot** et publiés sur la branche `prices` (voir [`worker/README.md`](worker/README.md)).
 
+## Genshin Impact
+
+- **Characters** : grille de saisie rapide (possédé, niveau, constellations, statut **Tracked** ou **Interested**), filtres par élément, arme, rareté.
+- **Fiche personnage** : niveau et ascension, constellations, 3 talents, arme (niveau, raffinement), amitié, note ; objectifs (niveau, talents, arme prévue) ; sets d'artefacts voulus (suggestion modifiable) ; matériaux nécessaires et manquants, avec les jours de farm.
+- **To-Do** : tâches de farm générées depuis les persos suivis (d'abord) puis intéressés, regroupées par source ; cases à cocher remises à zéro au reset quotidien, ordre personnalisable, tâches libres.
+- **Calendar** : jours de farm des livres de talent et des matériaux d'arme nécessaires (reset 04:00 heure du serveur, Europe par défaut).
+- **Resin** : classement des dépenses de résine du jour (domaines, boss, lignes de ley) selon le nombre de persos aidés (suivi = 1, intéressé = 0,5), boss hebdomadaires et plan de la semaine.
+- **Inventory** : stock de matériaux ; conversion automatique 3 → 1 des rangs inférieurs.
+
+Données : paquet npm [`genshin-db`](https://github.com/theBowja/genshin-db), régénérées par `npm run data`. Les sets conseillés sont dans `src/games/genshin/data/recommended-sets.ts` (à maintenir à la main).
+
 ## Développement
 
 ```bash

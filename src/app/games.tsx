@@ -19,4 +19,11 @@ export const GAMES: GameModule[] = [
     Routes: lazy(() => import('../games/warframe/WarframeRoutes')),
     Settings: lazy(() => import('../games/warframe/pages/WarframeSettings')),
   },
+  {
+    id: 'genshin',
+    name: 'Genshin',
+    tagline: 'Characters, talents and weapons, farming to-do, domain calendar and resin optimizer',
+    Routes: lazy(() => import('../games/genshin/GenshinRoutes')),
+    Settings: lazy(() => import('../games/genshin/pages/GenshinSettings')),
+  },
 ]

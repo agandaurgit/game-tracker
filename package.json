@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "data": "tsx scripts/build-warframe-data.ts",
+    "data": "tsx scripts/build-warframe-data.ts && tsx scripts/build-genshin-data.ts",
     "predev": "npm run data",
     "dev": "vite",
     "build": "tsc -b && vite build",
@@ -26,6 +26,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "@wfcd/items": "^1.1276.54",
+    "genshin-db": "^5.2.15",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
