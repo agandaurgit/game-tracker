@@ -21,7 +21,7 @@ Générées par `npm run data` à partir de deux paquets npm open source :
 [`warframe-public-export-plus`](https://github.com/calamity-inc/warframe-public-export-plus) (recettes complètes, y compris celles des pièces).
 Le site est reconstruit chaque jour par GitHub Actions avec les dernières versions.
 
-Les prix viennent de l'API de [warframe.market](https://warframe.market) (PC). Si le navigateur bloque l'accès, voir [`worker/README.md`](worker/README.md).
+Les prix viennent de l'API de [warframe.market](https://warframe.market) (PC), relevés toutes les 6 heures par le workflow **Price snapshot** et publiés sur la branche `prices` (voir [`worker/README.md`](worker/README.md)).
 
 ## Développement
 

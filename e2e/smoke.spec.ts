@@ -58,3 +58,15 @@ test('export then import restores data', async ({ page }) => {
   await page.getByPlaceholder('Search name or type…').fill('Braton Prime')
   await expect(page.getByLabel('Braton Prime mastered')).toBeChecked()
 })
+
+test('shows prices from the snapshot', async ({ page }) => {
+  await page.route('**/prices/warframe-prices.json', (route) =>
+    route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ v: 1, at: new Date().toISOString(), platform: 'pc', ids: {}, p: { ash_prime_set: [49, 31, 51.4, 59.8] } }),
+    }),
+  )
+  await page.goto('#/warframe/item/' + encodeURIComponent('/Lotus/Powersuits/Ninja/AshPrime'))
+  await expect(page.getByText('49 p').first()).toBeVisible()
+  await expect(page.getByText(/updated less than an hour ago/)).toBeVisible()
+})

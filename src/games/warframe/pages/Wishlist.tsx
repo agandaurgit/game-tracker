@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge, Empty, formatDuration } from '../../../shared/ui'
-import { BlockedHint, ItemLink, MarketLink, Plat, useDbCtx, usePrices } from '../components/common'
+import { BlockedHint, ItemLink, MarketLink, Plat, useDbCtx, usePrices, PriceSourceNote, useLivePrices } from '../components/common'
 import { computeNeeds, type ItemNeeds } from '../logic/crafting'
 import { fetchResurgence } from '../logic/market'
 import { useWf, wfSnapshot } from '../store/store'
@@ -26,7 +26,8 @@ export function useResurgence() {
 export function Wishlist() {
   const db = useDbCtx()
   const store = useWf()
-  const [prices, setPricesOn] = useState(false)
+  const live = useLivePrices()
+  const [prices, setPricesOn] = useState(!live)
   const [dragIdx, setDragIdx] = useState<number | null>(null)
   const resurgence = useResurgence()
 
@@ -63,9 +64,13 @@ export function Wishlist() {
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-xl font-semibold">Wishlist</h1>
-          <button className="btn btn-sm" onClick={() => setPricesOn(true)} disabled={prices}>
+          {live ? (
+            <button className="btn btn-sm" onClick={() => setPricesOn(true)} disabled={prices}>
             {prices ? (pending > 0 ? `Loading prices… (${pending})` : 'Prices loaded') : 'Load market prices'}
           </button>
+          ) : (
+            <PriceSourceNote />
+          )}
         </div>
         {blocked && (
           <p className="card">

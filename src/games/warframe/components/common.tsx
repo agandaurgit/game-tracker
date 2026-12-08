@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import type { Db } from '../data/db'
 import { imageUrl, marketUrl } from '../data/db'
 import type { WfItem } from '../data/types'
-import { cachedStats, cachedTop, effectiveProxy, fetchStats, fetchTop, isBlockedError, type PriceStats, type TopPrice } from '../logic/market'
+import { cachedStats, cachedTop, effectiveProxy, fetchStats, fetchTop, isBlockedError, snapshotTopSync, type PriceStats, type TopPrice } from '../logic/market'
+import { currentSnapshot, loadSnapshot } from '../logic/snapshot'
 import { useWf } from '../store/store'
 
 export const DbContext = createContext<Db | null>(null)
@@ -76,9 +77,10 @@ export function MarketLink({ slug, children }: { slug?: string; children?: React
 }
 
 /** Live price for one slug. Fetches only when `enabled`. */
-export function usePrice(slug: string | undefined, enabled: boolean) {
+export function usePrice(slug: string | undefined, wanted: boolean) {
   const proxy = useProxy()
-  const [top, setTop] = useState<TopPrice | undefined>(() => (slug ? cachedTop(slug) : undefined))
+  const enabled = wanted || !proxy
+  const [top, setTop] = useState<TopPrice | undefined>(() => (slug ? (cachedTop(slug) ?? snapshotTopSync(slug, currentSnapshot())) : undefined))
   const [error, setError] = useState<string | null>(null)
   const [blocked, setBlocked] = useState(false)
   useEffect(() => {
@@ -97,8 +99,9 @@ export function usePrice(slug: string | undefined, enabled: boolean) {
   return { top, error, blocked }
 }
 
-export function useStats(slug: string | undefined, enabled: boolean) {
+export function useStats(slug: string | undefined, wanted: boolean) {
   const proxy = useProxy()
+  const enabled = wanted || !proxy
   const [stats, setStats] = useState<PriceStats | undefined>(() => (slug ? cachedStats(slug) : undefined))
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
@@ -118,6 +121,32 @@ export function useStats(slug: string | undefined, enabled: boolean) {
 export function Plat({ value }: { value: number | null | undefined }) {
   if (value === null || value === undefined) return <span className="text-oro-500">—</span>
   return <span className="tabular-nums font-medium text-void-700">{value.toLocaleString()} p</span>
+}
+
+/** True when live prices are available (a proxy is configured). */
+export const useLivePrices = () => !!useProxy()
+
+const ago = (iso: string) => {
+  const h = Math.round((Date.now() - Date.parse(iso)) / 3600000)
+  return h < 1 ? 'less than an hour ago' : h < 48 ? `${h} h ago` : `${Math.round(h / 24)} days ago`
+}
+
+/** Where prices come from, with the snapshot age. */
+export function PriceSourceNote() {
+  const live = useLivePrices()
+  const [at, setAt] = useState<string | null>(() => currentSnapshot()?.at ?? null)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    loadSnapshot().then((s) => (s ? setAt(s.at) : setFailed(true)))
+  }, [])
+  if (live) return <span className="text-xs text-oro-500">Live prices through your proxy (snapshot used as fallback).</span>
+  if (failed) return <span className="text-xs text-red-700">Price snapshot unavailable right now.</span>
+  if (!at) return <span className="text-xs text-oro-500">Loading prices…</span>
+  return (
+    <span className="text-xs text-oro-500" title={new Date(at).toLocaleString()}>
+      warframe.market prices (PC), updated {ago(at)}
+    </span>
+  )
 }
 
 /** Price cell: lowest online sell price, with a link to the market. */
@@ -147,13 +176,14 @@ export function PriceCell({ slug, enabled, showStats = false }: { slug?: string;
 }
 
 /** Prices for many slugs, fetched one by one (queued) once `enabled`. */
-export function usePrices(slugs: string[], enabled: boolean) {
+export function usePrices(slugs: string[], wanted: boolean) {
   const proxy = useProxy()
+  const enabled = wanted || !proxy
   const key = [...new Set(slugs)].sort().join(',')
   const [prices, setPrices] = useState<Map<string, TopPrice>>(() => {
     const m = new Map<string, TopPrice>()
     for (const s of slugs) {
-      const c = cachedTop(s)
+      const c = cachedTop(s) ?? snapshotTopSync(s, currentSnapshot())
       if (c) m.set(s, c)
     }
     return m
@@ -197,8 +227,8 @@ export function usePrices(slugs: string[], enabled: boolean) {
 export function BlockedHint({ long = false }: { long?: boolean }) {
   return (
     <span className="text-xs text-red-700" title="warframe.market refuses requests coming straight from a web page (CORS).">
-      {long ? 'warframe.market blocks requests from the browser. ' : 'Prices blocked — '}
-      <Link to="/settings">{long ? 'Set up the free price proxy in Settings (5 min).' : 'set up the proxy'}</Link>
+      {long ? 'Prices are unavailable right now (proxy blocked and no snapshot). ' : 'Prices unavailable — '}
+      <Link to="/settings">{long ? 'See Settings.' : 'see Settings'}</Link>
     </span>
   )
 }

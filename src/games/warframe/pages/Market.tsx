@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react'
 import { Empty } from '../../../shared/ui'
-import { BlockedHint, MarketLink, Plat, PriceCell, useDbCtx, usePrices } from '../components/common'
+import { BlockedHint, MarketLink, Plat, PriceCell, useDbCtx, usePrices, PriceSourceNote, useLivePrices } from '../components/common'
 import { computeSurplus } from '../logic/crafting'
 import { useWf, wfSnapshot } from '../store/store'
 
 export function Market() {
   const db = useDbCtx()
   const store = useWf()
-  const [on, setOn] = useState(false)
+  const live = useLivePrices()
+  const [on, setOn] = useState(!live)
   const [query, setQuery] = useState('')
   const [checked, setChecked] = useState<string | null>(null)
 
@@ -42,7 +43,7 @@ export function Market() {
           {hits.map((h) => (
             <li key={h.slug} className="flex flex-wrap items-center gap-3">
               <span className="min-w-64">{h.name}</span>
-              {checked === h.slug ? (
+              {checked === h.slug || !live ? (
                 <PriceCell slug={h.slug} enabled showStats />
               ) : (
                 <button className="btn btn-sm" onClick={() => setChecked(h.slug)}>
@@ -57,9 +58,13 @@ export function Market() {
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-xl font-semibold">What you can sell</h2>
-          <button className="btn btn-sm" onClick={() => setOn(true)} disabled={on || !rows.length}>
+          {live ? (
+            <button className="btn btn-sm" onClick={() => setOn(true)} disabled={on || !rows.length}>
             {on ? (pending > 0 ? `Loading… (${pending})` : 'Prices loaded') : 'Load market prices'}
           </button>
+          ) : (
+            <PriceSourceNote />
+          )}
         </div>
         <p className="text-sm text-oro-400">
           Blueprints and parts you own beyond what your not-yet-owned items need (an item you own or mastered no longer needs its parts).

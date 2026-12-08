@@ -6,6 +6,7 @@
  * Requests are queued (~3 per second, the API limit) and cached in localStorage.
  */
 import { STORAGE_PREFIX } from '../../../shared/storage'
+import { loadSnapshot } from './snapshot'
 
 export const MARKET_API = 'https://api.warframe.market'
 /** Proxy set at build time (repository variable WFM_PROXY_URL). The URL saved in Settings wins. */
@@ -25,6 +26,8 @@ export interface TopPrice {
   buy: number | null
   sellers: number
   at: number
+  /** live: read now through the proxy; snapshot: from the periodic price snapshot */
+  source?: 'live' | 'snapshot'
 }
 
 export interface PriceStats {
@@ -33,6 +36,7 @@ export interface PriceStats {
   volume48h: number
   volume90d: number
   at: number
+  source?: 'live' | 'snapshot'
 }
 
 // ---------- Parsing (pure) ----------
@@ -107,6 +111,13 @@ function persist() {
 
 export function cachedTop(slug: string): TopPrice | undefined {
   return cache()[slug]?.top
+}
+
+/** Snapshot price, synchronously, when the snapshot is already loaded. */
+export function snapshotTopSync(slug: string, snap: { at: string; p: Record<string, Array<number | null>> } | null): TopPrice | undefined {
+  const row = snap?.p[slug]
+  if (!snap || !row) return undefined
+  return { sell: row[0] ?? null, buy: row[1] ?? null, sellers: row[0] != null ? 1 : 0, at: Date.parse(snap.at), source: 'snapshot' }
 }
 export function cachedStats(slug: string): PriceStats | undefined {
   return cache()[slug]?.stats
@@ -184,33 +195,70 @@ function once<T>(key: string, fn: () => Promise<T>): Promise<T> {
   return np
 }
 
-export function fetchTop(slug: string, base = '', force = false): Promise<TopPrice> {
-  const c = cache()[slug]?.top
-  if (!force && c && Date.now() - c.at < PRICE_TTL) return Promise.resolve(c)
-  return once(`top:${slug}`, async () => {
-    const top: TopPrice = { ...parseTop(await getJson(base, `/v2/orders/item/${slug}/top`)), at: Date.now() }
-    cache()[slug] = { ...cache()[slug], top }
-    persist()
-    return top
-  })
+async function topFromSnapshot(slug: string): Promise<TopPrice> {
+  const snap = await loadSnapshot()
+  if (!snap) throw new MarketError('Price snapshot unavailable (network error)', 'network')
+  const row = snap.p[slug]
+  return { sell: row?.[0] ?? null, buy: row?.[1] ?? null, sellers: row?.[0] != null ? 1 : 0, at: Date.parse(snap.at), source: 'snapshot' }
 }
 
-export function fetchStats(slug: string, base = '', force = false): Promise<PriceStats> {
+/**
+ * Lowest sell / highest buy price.
+ * Without a proxy: from the snapshot. With a proxy: live, falling back to the snapshot if the proxy fails.
+ */
+export async function fetchTop(slug: string, base = '', force = false): Promise<TopPrice> {
+  if (!base) return topFromSnapshot(slug)
+  const c = cache()[slug]?.top
+  if (!force && c && Date.now() - c.at < PRICE_TTL) return c
+  try {
+    return await once(`top:${slug}`, async () => {
+      const top: TopPrice = { ...parseTop(await getJson(base, `/v2/orders/item/${slug}/top`)), at: Date.now(), source: 'live' }
+      cache()[slug] = { ...cache()[slug], top }
+      persist()
+      return top
+    })
+  } catch (e) {
+    if (force) throw e
+    return topFromSnapshot(slug).catch(() => {
+      throw e
+    })
+  }
+}
+
+async function statsFromSnapshot(slug: string): Promise<PriceStats> {
+  const snap = await loadSnapshot()
+  if (!snap) throw new MarketError('Price snapshot unavailable (network error)', 'network')
+  const row = snap.p[slug]
+  return { avg48h: row?.[2] ?? null, avg90d: row?.[3] ?? null, volume48h: 0, volume90d: 0, at: Date.parse(snap.at), source: 'snapshot' }
+}
+
+export async function fetchStats(slug: string, base = '', force = false): Promise<PriceStats> {
+  if (!base) return statsFromSnapshot(slug)
   const c = cache()[slug]?.stats
-  if (!force && c && Date.now() - c.at < STATS_TTL) return Promise.resolve(c)
-  return once(`stats:${slug}`, async () => {
-    const stats: PriceStats = { ...parseStats(await getJson(base, `/v1/items/${slug}/statistics`)), at: Date.now() }
-    cache()[slug] = { ...cache()[slug], stats }
-    persist()
-    return stats
-  })
+  if (!force && c && Date.now() - c.at < STATS_TTL) return c
+  try {
+    return await once(`stats:${slug}`, async () => {
+      const stats: PriceStats = { ...parseStats(await getJson(base, `/v1/items/${slug}/statistics`)), at: Date.now(), source: 'live' }
+      cache()[slug] = { ...cache()[slug], stats }
+      persist()
+      return stats
+    })
+  } catch (e) {
+    return statsFromSnapshot(slug).catch(() => {
+      throw e
+    })
+  }
 }
 
 /** Quick connectivity check used by the settings page. */
 export async function testConnection(base: string): Promise<{ ok: boolean; message: string }> {
   try {
+    if (!base) {
+      const top = await fetchTop('ash_prime_set')
+      return { ok: true, message: `Snapshot OK (${new Date(top.at).toLocaleString()}) — Ash Prime Set: ${top.sell ?? '?'} platinum` }
+    }
     const top = await fetchTop('ash_prime_set', base, true)
-    return { ok: true, message: `OK — Ash Prime Set: ${top.sell ?? '?'} platinum` }
+    return { ok: true, message: `Live prices OK — Ash Prime Set: ${top.sell ?? '?'} platinum` }
   } catch (e) {
     return { ok: false, message: (e as Error).message }
   }

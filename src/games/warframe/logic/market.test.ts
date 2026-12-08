@@ -92,3 +92,45 @@ describe('describeHttpError', () => {
     expect(await describeHttpError(new Response('{"error":"x"}', { status: 500 }), true)).toBe('HTTP 500: x')
   })
 })
+
+describe('price snapshot', () => {
+  const snap = { v: 1 as const, at: '2026-12-08T12:00:00Z', platform: 'pc', ids: {}, p: { ash_prime_set: [49, 45, 52.5, 55] as [number, number, number, number] } }
+
+  it('serves prices from the snapshot when no proxy is set', async () => {
+    const { setSnapshotForTests } = await import('./snapshot')
+    const { fetchTop, fetchStats } = await import('./market')
+    setSnapshotForTests(snap)
+    const top = await fetchTop('ash_prime_set')
+    expect(top).toMatchObject({ sell: 49, buy: 45, source: 'snapshot' })
+    expect(await fetchStats('ash_prime_set')).toMatchObject({ avg48h: 52.5, avg90d: 55 })
+    expect((await fetchTop('unknown_item')).sell).toBeNull()
+  })
+
+  it('falls back to the snapshot when the proxy fails', async () => {
+    const { setSnapshotForTests } = await import('./snapshot')
+    const { fetchTop } = await import('./market')
+    setSnapshotForTests(snap)
+    const orig = globalThis.fetch
+    globalThis.fetch = (() => Promise.resolve(new Response('blocked', { status: 403 }))) as typeof fetch
+    try {
+      expect(await fetchTop('ash_prime_set', 'https://proxy.example')).toMatchObject({ sell: 49, source: 'snapshot' })
+    } finally {
+      globalThis.fetch = orig
+      setSnapshotForTests(null)
+    }
+  })
+})
+
+describe('applySlugFixes', () => {
+  it('replaces slugs with the market catalog ones', async () => {
+    const { applySlugFixes } = await import('../data/db')
+    const raw = {
+      version: '', generatedAt: '', items: [], resources: {}, relics: {},
+      recipes: { R: { result: 'X', name: 'X Blueprint', num: 1, credits: 0, time: 0, ing: [], tradable: true, slug: 'wrong' } },
+      parts: { P: { name: 'X Part', tradable: true } },
+    }
+    applySlugFixes(raw, { v: 1, at: '', platform: 'pc', ids: { R: 'x_blueprint', P: 'x_part' }, p: {} })
+    expect(raw.recipes.R.slug).toBe('x_blueprint')
+    expect((raw.parts.P as { slug?: string }).slug).toBe('x_part')
+  })
+})

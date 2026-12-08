@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { WfDb, WfItem, WfMod } from './types'
+import { loadSnapshot, type PriceSnapshot } from '../logic/snapshot'
 
 /** Database plus lookup indexes built once after loading. */
 export interface Db extends WfDb {
@@ -10,6 +11,16 @@ export interface Db extends WfDb {
 }
 
 let cache: Promise<Db> | null = null
+
+/** Uses the warframe.market catalog ids carried by the price snapshot to correct market slugs. */
+export function applySlugFixes(raw: WfDb, snap: PriceSnapshot | null): WfDb {
+  if (!snap?.ids) return raw
+  for (const [id, slug] of Object.entries(snap.ids)) {
+    if (raw.recipes[id]) raw.recipes[id].slug = slug
+    if (raw.parts[id]) raw.parts[id].slug = slug
+  }
+  return raw
+}
 
 export function buildIndexes(raw: WfDb, mods: WfMod[]): Db {
   const itemById = new Map(raw.items.map((i) => [i.id, i]))
@@ -42,7 +53,8 @@ export function loadDb(): Promise<Db> {
         return r.json() as Promise<WfDb>
       }),
       fetch(`${base}data/warframe/mods.json`).then((r) => (r.ok ? (r.json() as Promise<WfMod[]>) : [])),
-    ]).then(([raw, mods]) => buildIndexes(raw, mods))
+      loadSnapshot(),
+    ]).then(([raw, mods, snap]) => buildIndexes(applySlugFixes(raw, snap), mods))
     cache.catch(() => (cache = null))
   }
   return cache
