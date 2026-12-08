@@ -1,0 +1,210 @@
+/**
+ * warframe.market client.
+ * - v2 "top orders" endpoint for live prices (online sellers / buyers).
+ * - v1 statistics endpoint for 48h / 90 days averages.
+ * Calls go directly to the API, or through a proxy (Cloudflare Worker) when one is configured.
+ * Requests are queued (~3 per second, the API limit) and cached in localStorage.
+ */
+import { STORAGE_PREFIX } from '../../../shared/storage'
+
+export const MARKET_API = 'https://api.warframe.market'
+const CACHE_KEY = `${STORAGE_PREFIX}cache:wfm`
+const PRICE_TTL = 15 * 60 * 1000
+const STATS_TTL = 24 * 60 * 60 * 1000
+const MIN_INTERVAL = 350
+
+export interface TopPrice {
+  /** Lowest price of an online seller */
+  sell: number | null
+  /** Highest price of an online buyer */
+  buy: number | null
+  sellers: number
+  at: number
+}
+
+export interface PriceStats {
+  avg48h: number | null
+  avg90d: number | null
+  volume48h: number
+  volume90d: number
+  at: number
+}
+
+// ---------- Parsing (pure) ----------
+
+interface V2Order {
+  type?: 'sell' | 'buy'
+  platinum: number
+  user?: { status?: string }
+}
+
+export function parseTop(json: unknown): Omit<TopPrice, 'at'> {
+  const data = (json as { data?: { sell?: V2Order[]; buy?: V2Order[] } })?.data ?? {}
+  const online = (o: V2Order) => !o.user?.status || o.user.status !== 'offline'
+  const sell = (data.sell ?? []).filter(online).map((o) => o.platinum)
+  const buy = (data.buy ?? []).filter(online).map((o) => o.platinum)
+  return {
+    sell: sell.length ? Math.min(...sell) : null,
+    buy: buy.length ? Math.max(...buy) : null,
+    sellers: sell.length,
+  }
+}
+
+interface StatRow {
+  volume: number
+  avg_price: number
+  median?: number
+  order_type?: string
+}
+
+const weightedAvg = (rows: StatRow[]) => {
+  const vol = rows.reduce((a, r) => a + (r.volume ?? 0), 0)
+  if (!vol) return { avg: null, vol: 0 }
+  return { avg: Math.round((rows.reduce((a, r) => a + r.avg_price * r.volume, 0) / vol) * 10) / 10, vol }
+}
+
+export function parseStats(json: unknown): Omit<PriceStats, 'at'> {
+  const closed = (json as { payload?: { statistics_closed?: Record<string, StatRow[]> } })?.payload?.statistics_closed ?? {}
+  // Closed statistics only hold completed trades; keep the default (no mod rank / sell side) rows.
+  const h48 = weightedAvg(closed['48hours'] ?? [])
+  const d90 = weightedAvg(closed['90days'] ?? [])
+  return { avg48h: h48.avg, avg90d: d90.avg, volume48h: h48.vol, volume90d: d90.vol }
+}
+
+// ---------- Cache ----------
+
+type CacheEntry = { top?: TopPrice; stats?: PriceStats }
+let memCache: Record<string, CacheEntry> | null = null
+
+function cache(): Record<string, CacheEntry> {
+  if (!memCache) {
+    try {
+      memCache = JSON.parse(localStorage.getItem(CACHE_KEY) ?? '{}')
+    } catch {
+      memCache = {}
+    }
+  }
+  return memCache!
+}
+
+let saveTimer: ReturnType<typeof setTimeout> | null = null
+function persist() {
+  if (saveTimer) return
+  saveTimer = setTimeout(() => {
+    saveTimer = null
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify(memCache))
+    } catch {
+      /* quota: ignore */
+    }
+  }, 500)
+}
+
+export function cachedTop(slug: string): TopPrice | undefined {
+  return cache()[slug]?.top
+}
+export function cachedStats(slug: string): PriceStats | undefined {
+  return cache()[slug]?.stats
+}
+export function clearMarketCache() {
+  memCache = {}
+  localStorage.removeItem(CACHE_KEY)
+}
+
+// ---------- Queue ----------
+
+let last = 0
+let chain: Promise<unknown> = Promise.resolve()
+function queued<T>(fn: () => Promise<T>): Promise<T> {
+  const run = chain.then(async () => {
+    const wait = last + MIN_INTERVAL - Date.now()
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait))
+    last = Date.now()
+    return fn()
+  })
+  chain = run.catch(() => undefined)
+  return run
+}
+
+const inflight = new Map<string, Promise<unknown>>()
+
+export class MarketError extends Error {
+  constructor(
+    message: string,
+    public readonly kind: 'network' | 'http' | 'notfound',
+  ) {
+    super(message)
+  }
+}
+
+async function getJson(base: string, path: string): Promise<unknown> {
+  const url = `${(base || MARKET_API).replace(/\/+$/, '')}${path}`
+  let res: Response
+  try {
+    // No custom headers: keeps the request "simple" (no CORS preflight). PC is the default platform.
+    res = await fetch(url)
+  } catch (e) {
+    throw new MarketError(`Network or CORS error: ${String(e)}`, 'network')
+  }
+  if (res.status === 404) throw new MarketError('Item not found on warframe.market', 'notfound')
+  if (!res.ok) throw new MarketError(`HTTP ${res.status}`, 'http')
+  return res.json()
+}
+
+function once<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  const p = inflight.get(key) as Promise<T> | undefined
+  if (p) return p
+  const np = queued(fn).finally(() => inflight.delete(key))
+  inflight.set(key, np)
+  return np
+}
+
+export function fetchTop(slug: string, base = '', force = false): Promise<TopPrice> {
+  const c = cache()[slug]?.top
+  if (!force && c && Date.now() - c.at < PRICE_TTL) return Promise.resolve(c)
+  return once(`top:${slug}`, async () => {
+    const top: TopPrice = { ...parseTop(await getJson(base, `/v2/orders/item/${slug}/top`)), at: Date.now() }
+    cache()[slug] = { ...cache()[slug], top }
+    persist()
+    return top
+  })
+}
+
+export function fetchStats(slug: string, base = '', force = false): Promise<PriceStats> {
+  const c = cache()[slug]?.stats
+  if (!force && c && Date.now() - c.at < STATS_TTL) return Promise.resolve(c)
+  return once(`stats:${slug}`, async () => {
+    const stats: PriceStats = { ...parseStats(await getJson(base, `/v1/items/${slug}/statistics`)), at: Date.now() }
+    cache()[slug] = { ...cache()[slug], stats }
+    persist()
+    return stats
+  })
+}
+
+/** Quick connectivity check used by the settings page. */
+export async function testConnection(base: string): Promise<{ ok: boolean; message: string }> {
+  try {
+    const top = await fetchTop('ash_prime_set', base, true)
+    return { ok: true, message: `OK — Ash Prime Set: ${top.sell ?? '?'} platinum` }
+  } catch (e) {
+    return { ok: false, message: (e as Error).message }
+  }
+}
+
+// ---------- Prime Resurgence (warframestat.us) ----------
+
+export async function fetchResurgence(): Promise<string[]> {
+  const key = `${STORAGE_PREFIX}cache:resurgence`
+  try {
+    const c = JSON.parse(localStorage.getItem(key) ?? 'null') as { at: number; names: string[] } | null
+    if (c && Date.now() - c.at < 6 * 3600 * 1000) return c.names
+  } catch {
+    /* ignore */
+  }
+  const res = await fetch('https://api.warframestat.us/pc/vaultTrader/?language=en')
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  const json = (await res.json()) as { inventory?: Array<{ item?: string; uniqueName?: string }> }
+  const names = (json.inventory ?? []).map((i) => i.item ?? '').filter(Boolean)
+  localStorage.setItem(key, JSON.stringify({ at: Date.now(), names }))
+  return names
+}
