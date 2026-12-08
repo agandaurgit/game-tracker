@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge, Empty, formatDuration } from '../../../shared/ui'
-import { BlockedHint, ItemLink, MarketLink, Plat, useDbCtx, usePrices, PriceSourceNote, useLivePrices } from '../components/common'
+import { BlockedHint, ItemLink, MarketLink, Plat, useDbCtx, usePrices, PriceSourceNote } from '../components/common'
 import { computeNeeds, type ItemNeeds } from '../logic/crafting'
 import { fetchResurgence } from '../logic/market'
 import { useWf, wfSnapshot } from '../store/store'
@@ -26,8 +26,6 @@ export function useResurgence() {
 export function Wishlist() {
   const db = useDbCtx()
   const store = useWf()
-  const live = useLivePrices()
-  const [prices, setPricesOn] = useState(!live)
   const [dragIdx, setDragIdx] = useState<number | null>(null)
   const resurgence = useResurgence()
 
@@ -38,7 +36,7 @@ export function Wishlist() {
   )
   const byId = new Map(summary.perItem.map((n) => [n.id, n]))
   const allSlugs = summary.perItem.flatMap((n) => missingSlugs(db, n).map(([s]) => s))
-  const { prices: priceMap, pending, blocked } = usePrices(allSlugs, prices)
+  const { prices: priceMap, blocked } = usePrices(allSlugs)
   const platFor = (n: ItemNeeds) => {
     let total = 0
     let known = true
@@ -64,13 +62,7 @@ export function Wishlist() {
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-xl font-semibold">Wishlist</h1>
-          {live ? (
-            <button className="btn btn-sm" onClick={() => setPricesOn(true)} disabled={prices}>
-            {prices ? (pending > 0 ? `Loading prices… (${pending})` : 'Prices loaded') : 'Load market prices'}
-          </button>
-          ) : (
-            <PriceSourceNote />
-          )}
+          <PriceSourceNote />
         </div>
         {blocked && (
           <p className="card">
@@ -120,7 +112,7 @@ export function Wishlist() {
                     {n.parts.size > 0 && ', '}
                     {[...n.parts.keys()].map((p) => db.parts[p]?.name).join(', ')}
                   </div>
-                  {prices && plat && (
+                  {plat && (
                     <div>
                       Buy missing parts: <Plat value={plat.total || null} />
                       {!plat.known && ' (some prices unknown)'}
@@ -161,11 +153,9 @@ export function Wishlist() {
           <div>
             {summary.blueprints.size} blueprint(s), {summary.parts.size} part(s) to obtain
           </div>
-          {prices && (
-            <div>
-              Buying them all: <Plat value={totalPlat || null} />
-            </div>
-          )}
+          <div>
+            Buying them all: <Plat value={totalPlat || null} />
+          </div>
         </div>
         <div className="card text-sm" data-testid="missing-resources">
           <h2 className="mb-2 font-semibold">Missing resources</h2>

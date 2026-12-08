@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import type { Db } from '../data/db'
 import { imageUrl, marketUrl } from '../data/db'
 import type { WfItem } from '../data/types'
-import { cachedStats, cachedTop, effectiveProxy, fetchStats, fetchTop, isBlockedError, snapshotTopSync, type PriceStats, type TopPrice } from '../logic/market'
+import { cachedTop, effectiveProxy, fetchTop, proxyFailure, isBlockedError, snapshotTopSync, type TopPrice } from '../logic/market'
 import { currentSnapshot, loadSnapshot } from '../logic/snapshot'
 import { useWf } from '../store/store'
 
@@ -77,16 +77,16 @@ export function MarketLink({ slug, children }: { slug?: string; children?: React
 }
 
 /** Live price for one slug. Fetches only when `enabled`. */
-export function usePrice(slug: string | undefined, wanted: boolean) {
+export function usePrice(slug: string | undefined) {
   const proxy = useProxy()
-  const enabled = wanted || !proxy
-  const [top, setTop] = useState<TopPrice | undefined>(() => (slug ? (cachedTop(slug) ?? snapshotTopSync(slug, currentSnapshot())) : undefined))
+  const initial = () => (slug ? (cachedTop(slug) ?? snapshotTopSync(slug, currentSnapshot())) : undefined)
+  const [top, setTop] = useState<TopPrice | undefined>(initial)
   const [error, setError] = useState<string | null>(null)
   const [blocked, setBlocked] = useState(false)
   useEffect(() => {
     if (!slug) return
-    setTop(cachedTop(slug))
-    if (!enabled) return
+    const start = cachedTop(slug) ?? snapshotTopSync(slug, currentSnapshot())
+    if (start) setTop(start)
     let alive = true
     fetchTop(slug, proxy).then(
       (t) => alive && (setTop(t), setError(null), setBlocked(false)),
@@ -95,28 +95,10 @@ export function usePrice(slug: string | undefined, wanted: boolean) {
     return () => {
       alive = false
     }
-  }, [slug, enabled, proxy])
+  }, [slug, proxy])
   return { top, error, blocked }
 }
 
-export function useStats(slug: string | undefined, wanted: boolean) {
-  const proxy = useProxy()
-  const enabled = wanted || !proxy
-  const [stats, setStats] = useState<PriceStats | undefined>(() => (slug ? cachedStats(slug) : undefined))
-  const [error, setError] = useState<string | null>(null)
-  useEffect(() => {
-    if (!slug || !enabled) return
-    let alive = true
-    fetchStats(slug, proxy).then(
-      (t) => alive && (setStats(t), setError(null)),
-      (e) => alive && setError((e as Error).message),
-    )
-    return () => {
-      alive = false
-    }
-  }, [slug, enabled, proxy])
-  return { stats, error }
-}
 
 export function Plat({ value }: { value: number | null | undefined }) {
   if (value === null || value === undefined) return <span className="text-oro-500">—</span>
@@ -139,23 +121,25 @@ export function PriceSourceNote() {
   useEffect(() => {
     loadSnapshot().then((s) => (s ? setAt(s.at) : setFailed(true)))
   }, [])
-  if (live) return <span className="text-xs text-oro-500">Live prices through your proxy (snapshot used as fallback).</span>
+  const down = proxyFailure()
+  if (live && !down) return <span className="text-xs text-oro-500">Live prices through your proxy (snapshot used as fallback).</span>
+  const proxyNote = live && down ? ' — your proxy failed, using the snapshot (you can clear it in Settings → Advanced)' : ''
   if (failed) return <span className="text-xs text-red-700">Price snapshot unavailable right now.</span>
   if (!at) return <span className="text-xs text-oro-500">Loading prices…</span>
   return (
     <span className="text-xs text-oro-500" title={new Date(at).toLocaleString()}>
       warframe.market prices (PC), updated {ago(at)}
+      {proxyNote}
     </span>
   )
 }
 
 /** Price cell: lowest online sell price, with a link to the market. */
-export function PriceCell({ slug, enabled, showStats = false }: { slug?: string; enabled: boolean; showStats?: boolean }) {
-  const { top, error, blocked } = usePrice(slug, enabled)
-  const { stats } = useStats(slug, enabled && showStats)
+export function PriceCell({ slug, showStats = false }: { slug?: string; showStats?: boolean }) {
+  const { top, error, blocked } = usePrice(slug)
   if (!slug) return <span className="text-xs text-oro-600">not tradable</span>
   return (
-    <span className="inline-flex flex-wrap items-center gap-2">
+    <span className="inline-flex flex-wrap items-center gap-x-2">
       {blocked ? (
         <BlockedHint />
       ) : error ? (
@@ -163,11 +147,13 @@ export function PriceCell({ slug, enabled, showStats = false }: { slug?: string;
           {error}
         </span>
       ) : (
-        <Plat value={top?.sell} />
+        <span title={top?.buy != null ? `Highest buy: ${top.buy} p` : undefined}>
+          <Plat value={top?.sell} />
+        </span>
       )}
-      {showStats && stats && (
-        <span className="text-xs text-oro-400" title="Average of closed trades">
-          48h {stats.avg48h ?? '—'} · 90d {stats.avg90d ?? '—'}
+      {showStats && top && (top.avg48h != null || top.avg90d != null) && (
+        <span className="text-xs text-oro-400" title="Average price of closed trades">
+          avg 48h {top.avg48h ?? '—'} · 90d {top.avg90d ?? '—'}
         </span>
       )}
       <MarketLink slug={slug}>↗</MarketLink>
@@ -176,32 +162,25 @@ export function PriceCell({ slug, enabled, showStats = false }: { slug?: string;
 }
 
 /** Prices for many slugs, fetched one by one (queued) once `enabled`. */
-export function usePrices(slugs: string[], wanted: boolean) {
+export function usePrices(slugs: string[]) {
   const proxy = useProxy()
-  const enabled = wanted || !proxy
   const key = [...new Set(slugs)].sort().join(',')
-  const [prices, setPrices] = useState<Map<string, TopPrice>>(() => {
-    const m = new Map<string, TopPrice>()
-    for (const s of slugs) {
+  const fromCache = (list: string[], base?: Map<string, TopPrice>) => {
+    const m = new Map(base)
+    for (const s of list) {
       const c = cachedTop(s) ?? snapshotTopSync(s, currentSnapshot())
-      if (c) m.set(s, c)
+      if (c && !m.has(s)) m.set(s, c)
     }
     return m
-  })
+  }
+  const [prices, setPrices] = useState<Map<string, TopPrice>>(() => fromCache(slugs))
   const [pending, setPending] = useState(0)
   const [errors, setErrors] = useState(0)
   const [blocked, setBlocked] = useState(false)
   useEffect(() => {
     const list = key ? key.split(',') : []
-    setPrices((prev) => {
-      const m = new Map(prev)
-      for (const s of list) {
-        const c = cachedTop(s)
-        if (c) m.set(s, c)
-      }
-      return m
-    })
-    if (!enabled || !list.length) return
+    setPrices((prev) => fromCache(list, prev))
+    if (!list.length) return
     let alive = true
     setPending(list.length)
     setErrors(0)
@@ -219,7 +198,7 @@ export function usePrices(slugs: string[], wanted: boolean) {
     return () => {
       alive = false
     }
-  }, [key, enabled, proxy])
+  }, [key, proxy])
   return { prices, pending, errors, blocked }
 }
 

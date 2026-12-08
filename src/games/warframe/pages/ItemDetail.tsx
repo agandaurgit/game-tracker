@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Badge, Stepper, formatDuration } from '../../../shared/ui'
-import { ItemIcon, MarketLink, Pol, PriceCell, itemPath, useDbCtx, PriceSourceNote, useLivePrices } from '../components/common'
+import { ItemIcon, MarketLink, Pol, PriceCell, itemPath, useDbCtx, PriceSourceNote } from '../components/common'
 import type { Db } from '../data/db'
 import { computeNeeds } from '../logic/crafting'
 import { REFINEMENTS, relicKey } from '../logic/relics'
@@ -12,8 +12,6 @@ export function ItemDetail() {
   const { id = '' } = useParams()
   const item = db.itemById.get(decodeURIComponent(id))
   const store = useWf()
-  const live = useLivePrices()
-  const [prices, setPrices] = useState(!live)
 
   const needs = useMemo(
     () => (item ? computeNeeds(db, wfSnapshot(store), [item.id]).perItem[0] : null),
@@ -56,7 +54,7 @@ export function ItemDetail() {
             )}
             {item.slug && (
               <span className="inline-flex items-center gap-1">
-                Set: <PriceCell slug={item.slug} enabled={prices} showStats />
+                Set: <PriceCell slug={item.slug} showStats />
               </span>
             )}
           </div>
@@ -97,13 +95,7 @@ export function ItemDetail() {
       <div className="card space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold">Crafting</h2>
-          {live ? (
-            <button className="btn btn-sm" onClick={() => setPrices(true)} disabled={prices}>
-            {prices ? 'Prices loaded' : 'Load market prices'}
-          </button>
-          ) : (
-            <PriceSourceNote />
-          )}
+          <PriceSourceNote />
         </div>
         {!recipe && (
           <p className="text-sm text-oro-400">
@@ -134,11 +126,11 @@ export function ItemDetail() {
                   <td className="td text-xs text-oro-500">
                     {formatDuration(recipe.time)} · {recipe.credits.toLocaleString()} cr
                   </td>
-                  <td className="td">{recipe.slug ? <PriceCell slug={recipe.slug} enabled={prices} /> : <span className="text-xs text-oro-600">—</span>}</td>
+                  <td className="td">{recipe.slug ? <PriceCell slug={recipe.slug} showStats /> : <span className="text-xs text-oro-600">—</span>}</td>
                   <td className="td text-oro-400">{recipe.ducats ?? ''}</td>
                 </tr>
                 {recipe.ing.map(([ing, count], idx) => (
-                  <IngredientRow key={`${ing}-${idx}`} db={db} id={ing} count={count} prices={prices} />
+                  <IngredientRow key={`${ing}-${idx}`} db={db} id={ing} count={count} />
                 ))}
               </tbody>
             </table>
@@ -158,7 +150,7 @@ export function ItemDetail() {
   )
 }
 
-function IngredientRow({ db, id, count, prices }: { db: Db; id: string; count: number; prices: boolean }) {
+function IngredientRow({ db, id, count}: { db: Db; id: string; count: number }) {
   const store = useWf()
   const subItem = db.itemById.get(id)
   if (subItem) {
@@ -173,7 +165,7 @@ function IngredientRow({ db, id, count, prices }: { db: Db; id: string; count: n
             <input type="checkbox" checked={owned} onChange={(e) => store.setItem(id, { owned: e.target.checked })} /> owned
           </label>
         </td>
-        <td className="td">{subItem.slug && <PriceCell slug={subItem.slug} enabled={prices} />}</td>
+        <td className="td">{subItem.slug && <PriceCell slug={subItem.slug} showStats />}</td>
         <td className="td" />
       </tr>
     )
@@ -204,7 +196,7 @@ function IngredientRow({ db, id, count, prices }: { db: Db; id: string; count: n
         <td className="td">
           <Stepper value={store.parts[id] ?? 0} onChange={(v) => store.setPart(id, v)} label={`${part.name} built`} />
         </td>
-        <td className="td">{part.slug ? <PriceCell slug={part.slug} enabled={prices} /> : <span className="text-xs text-oro-600">—</span>}</td>
+        <td className="td">{part.slug ? <PriceCell slug={part.slug} showStats /> : <span className="text-xs text-oro-600">—</span>}</td>
         <td className="td text-oro-400">{part.ducats ?? ''}</td>
       </tr>
     )

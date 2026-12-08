@@ -113,9 +113,32 @@ describe('price snapshot', () => {
     const orig = globalThis.fetch
     globalThis.fetch = (() => Promise.resolve(new Response('blocked', { status: 403 }))) as typeof fetch
     try {
-      expect(await fetchTop('ash_prime_set', 'https://proxy.example')).toMatchObject({ sell: 49, source: 'snapshot' })
+      expect(await fetchTop('ash_prime_set', 'https://proxy.example')).toMatchObject({ sell: 49, source: 'snapshot', avg48h: 52.5, avg90d: 55 })
     } finally {
       globalThis.fetch = orig
+      setSnapshotForTests(null)
+    }
+  })
+})
+
+describe('proxy circuit breaker', () => {
+  it('stops calling a failing proxy and serves the snapshot with averages', async () => {
+    const { setSnapshotForTests } = await import('./snapshot')
+    const { fetchTop, proxyFailure, resetProxyFailure } = await import('./market')
+    setSnapshotForTests({ v: 1, at: '2026-12-08T12:00:00Z', platform: 'pc', ids: {}, p: { a_set: [10, 8, 11, 12], b_set: [20, 18, 21, 22] } })
+    resetProxyFailure()
+    let calls = 0
+    const orig = globalThis.fetch
+    globalThis.fetch = (() => (calls++, Promise.resolve(new Response('blocked', { status: 403 })))) as typeof fetch
+    try {
+      expect(await fetchTop('a_set', 'https://proxy.example')).toMatchObject({ sell: 10, avg48h: 11, avg90d: 12 })
+      expect(proxyFailure()).toBeTruthy()
+      const before = calls
+      expect(await fetchTop('b_set', 'https://proxy.example')).toMatchObject({ sell: 20, buy: 18, avg90d: 22 })
+      expect(calls).toBe(before)
+    } finally {
+      globalThis.fetch = orig
+      resetProxyFailure()
       setSnapshotForTests(null)
     }
   })

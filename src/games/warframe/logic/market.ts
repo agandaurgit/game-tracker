@@ -6,7 +6,7 @@
  * Requests are queued (~3 per second, the API limit) and cached in localStorage.
  */
 import { STORAGE_PREFIX } from '../../../shared/storage'
-import { loadSnapshot } from './snapshot'
+import { currentSnapshot, loadSnapshot } from './snapshot'
 
 export const MARKET_API = 'https://api.warframe.market'
 /** Proxy set at build time (repository variable WFM_PROXY_URL). The URL saved in Settings wins. */
@@ -28,6 +28,9 @@ export interface TopPrice {
   at: number
   /** live: read now through the proxy; snapshot: from the periodic price snapshot */
   source?: 'live' | 'snapshot'
+  /** Averages of closed trades (from the snapshot) */
+  avg48h?: number | null
+  avg90d?: number | null
 }
 
 export interface PriceStats {
@@ -117,7 +120,15 @@ export function cachedTop(slug: string): TopPrice | undefined {
 export function snapshotTopSync(slug: string, snap: { at: string; p: Record<string, Array<number | null>> } | null): TopPrice | undefined {
   const row = snap?.p[slug]
   if (!snap || !row) return undefined
-  return { sell: row[0] ?? null, buy: row[1] ?? null, sellers: row[0] != null ? 1 : 0, at: Date.parse(snap.at), source: 'snapshot' }
+  return {
+    sell: row[0] ?? null,
+    buy: row[1] ?? null,
+    sellers: row[0] != null ? 1 : 0,
+    at: Date.parse(snap.at),
+    source: 'snapshot',
+    avg48h: row[2] ?? null,
+    avg90d: row[3] ?? null,
+  }
 }
 export function cachedStats(slug: string): PriceStats | undefined {
   return cache()[slug]?.stats
@@ -179,9 +190,9 @@ async function getJson(base: string, path: string): Promise<unknown> {
   let res: Response
   try {
     // No custom headers: keeps the request "simple" (no CORS preflight). PC is the default platform.
-    res = await fetch(url)
+    res = await fetch(url, { signal: AbortSignal.timeout(8000) })
   } catch (e) {
-    throw new MarketError(`Network or CORS error: ${String(e)}`, 'network')
+    throw new MarketError(`Network, CORS error or timeout: ${String(e)}`, 'network')
   }
   if (!res.ok) throw new MarketError(await describeHttpError(res, !!base), res.status === 404 ? 'notfound' : 'http')
   return res.json()
@@ -198,8 +209,19 @@ function once<T>(key: string, fn: () => Promise<T>): Promise<T> {
 async function topFromSnapshot(slug: string): Promise<TopPrice> {
   const snap = await loadSnapshot()
   if (!snap) throw new MarketError('Price snapshot unavailable (network error)', 'network')
-  const row = snap.p[slug]
-  return { sell: row?.[0] ?? null, buy: row?.[1] ?? null, sellers: row?.[0] != null ? 1 : 0, at: Date.parse(snap.at), source: 'snapshot' }
+  return snapshotTopSync(slug, snap) ?? { sell: null, buy: null, sellers: 0, at: Date.parse(snap.at), source: 'snapshot', avg48h: null, avg90d: null }
+}
+
+/**
+ * Circuit breaker: once the proxy fails (blocked, unreachable, timeout), stop calling it for 10 minutes
+ * and use the snapshot, so pages do not wait on a dead proxy.
+ */
+let proxyDownUntil = 0
+let proxyError = ''
+export const proxyFailure = () => (Date.now() < proxyDownUntil ? proxyError : null)
+export function resetProxyFailure() {
+  proxyDownUntil = 0
+  proxyError = ''
 }
 
 /**
@@ -207,18 +229,29 @@ async function topFromSnapshot(slug: string): Promise<TopPrice> {
  * Without a proxy: from the snapshot. With a proxy: live, falling back to the snapshot if the proxy fails.
  */
 export async function fetchTop(slug: string, base = '', force = false): Promise<TopPrice> {
-  if (!base) return topFromSnapshot(slug)
+  if (!base || (!force && proxyFailure())) return topFromSnapshot(slug)
   const c = cache()[slug]?.top
   if (!force && c && Date.now() - c.at < PRICE_TTL) return c
   try {
     return await once(`top:${slug}`, async () => {
-      const top: TopPrice = { ...parseTop(await getJson(base, `/v2/orders/item/${slug}/top`)), at: Date.now(), source: 'live' }
+      const avg = snapshotTopSync(slug, currentSnapshot())
+      const top: TopPrice = {
+        ...parseTop(await getJson(base, `/v2/orders/item/${slug}/top`)),
+        at: Date.now(),
+        source: 'live',
+        avg48h: avg?.avg48h ?? null,
+        avg90d: avg?.avg90d ?? null,
+      }
       cache()[slug] = { ...cache()[slug], top }
       persist()
       return top
     })
   } catch (e) {
     if (force) throw e
+    if (!(e instanceof MarketError && e.kind === 'notfound')) {
+      proxyDownUntil = Date.now() + 10 * 60 * 1000
+      proxyError = (e as Error).message
+    }
     return topFromSnapshot(slug).catch(() => {
       throw e
     })
@@ -233,7 +266,7 @@ async function statsFromSnapshot(slug: string): Promise<PriceStats> {
 }
 
 export async function fetchStats(slug: string, base = '', force = false): Promise<PriceStats> {
-  if (!base) return statsFromSnapshot(slug)
+  if (!base || (!force && proxyFailure())) return statsFromSnapshot(slug)
   const c = cache()[slug]?.stats
   if (!force && c && Date.now() - c.at < STATS_TTL) return c
   try {

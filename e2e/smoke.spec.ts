@@ -70,3 +70,23 @@ test('shows prices from the snapshot', async ({ page }) => {
   await expect(page.getByText('49 p').first()).toBeVisible()
   await expect(page.getByText(/updated less than an hour ago/)).toBeVisible()
 })
+
+test('prices show everywhere even with a broken proxy saved', async ({ page }) => {
+  await page.route('**/prices/warframe-prices.json', (route) =>
+    route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ v: 1, at: new Date().toISOString(), platform: 'pc', ids: {}, p: { ash_prime_set: [49, 31, 51.4, 59.8], ash_prime_chassis_blueprint: [7, 5, 6.5, 8] } }),
+    }),
+  )
+  await page.route('https://broken-proxy.example/**', (route) => route.fulfill({ status: 403, body: 'blocked' }))
+  await page.addInitScript(() => {
+    localStorage.setItem('gt:warframe:v1', JSON.stringify({ state: { settings: { proxyUrl: 'https://broken-proxy.example' } }, version: 1 }))
+  })
+  await page.goto('#/warframe/item/' + encodeURIComponent('/Lotus/Powersuits/Ninja/AshPrime'))
+  await expect(page.getByText('49 p').first()).toBeVisible()
+  await expect(page.getByText(/avg 48h 51.4 · 90d 59.8/).first()).toBeVisible()
+  await expect(page.getByText('7 p').first()).toBeVisible()
+  await page.goto('#/warframe/market')
+  await page.getByPlaceholder(/Search a set/).fill('ash prime set')
+  await expect(page.getByText('49 p').first()).toBeVisible()
+})
