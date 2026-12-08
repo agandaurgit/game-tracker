@@ -1,0 +1,14 @@
+name: Probe warframe.market
+on: push
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for u in "https://api.warframe.market/v2/orders/item/ash_prime_set/top" "https://api.warframe.market/v1/items/ash_prime_set/statistics" "https://api.warframe.market/v2/items"; do
+            echo "== $u"
+            curl -s -o body.txt -w "HTTP %{http_code} %{content_type} %{size_download}B\n" -H "Accept: application/json" -H "User-Agent: game-tracker-price-snapshot/1.0" "$u"
+            head -c 300 body.txt; echo
+          done
+          curl -sI -H "Origin: https://agandaurgit.github.io" "https://api.warframe.market/v2/orders/item/ash_prime_set/top" | grep -i -E "^(HTTP|access-control|server|cf-)" || true
+          python3 -c "import json;d=json.load(open('body.txt'));print('items:',len(d.get('data',[])));print(json.dumps(d['data'][0])[:600])"
