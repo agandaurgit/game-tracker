@@ -142,6 +142,27 @@ export class MarketError extends Error {
   }
 }
 
+/** Turns a failed answer (from the API or from the proxy) into a readable message. */
+export async function describeHttpError(res: Response, viaProxy: boolean): Promise<string> {
+  let detail = ''
+  try {
+    const text = await res.text()
+    try {
+      const body = JSON.parse(text) as { error?: unknown }
+      if (typeof body.error === 'string') detail = body.error
+    } catch {
+      if (/cloudflare|cf-ray|attention required|you have been blocked/i.test(text)) detail = 'blocked by Cloudflare'
+    }
+  } catch {
+    /* no body */
+  }
+  if (res.status === 404 && !detail) return 'Item not found on warframe.market'
+  if (viaProxy && res.status === 403) {
+    return `Proxy reached, but warframe.market refuses it (HTTP 403${detail ? `: ${detail}` : ''}). A Cloudflare Worker cannot be used: deploy the Deno proxy instead (see the guide).`
+  }
+  return `HTTP ${res.status}${detail ? `: ${detail}` : ''}`
+}
+
 async function getJson(base: string, path: string): Promise<unknown> {
   const url = `${(base || MARKET_API).replace(/\/+$/, '')}${path}`
   let res: Response
@@ -151,8 +172,7 @@ async function getJson(base: string, path: string): Promise<unknown> {
   } catch (e) {
     throw new MarketError(`Network or CORS error: ${String(e)}`, 'network')
   }
-  if (res.status === 404) throw new MarketError('Item not found on warframe.market', 'notfound')
-  if (!res.ok) throw new MarketError(`HTTP ${res.status}`, 'http')
+  if (!res.ok) throw new MarketError(await describeHttpError(res, !!base), res.status === 404 ? 'notfound' : 'http')
   return res.json()
 }
 

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { downloadJson, exportBackup } from '../../../shared/storage'
 import { DEFAULT_PROXY, clearMarketCache, testConnection } from '../logic/market'
 import { useWf, WF_STORAGE_KEY } from '../store/store'
-import workerCode from '../../../../worker/market-proxy.js?raw'
+import proxyCode from '../../../../worker/deno-proxy.ts?raw'
 
 export default function WarframeSettings() {
   const proxyUrl = useWf((s) => s.settings.proxyUrl)
@@ -18,8 +18,8 @@ export default function WarframeSettings() {
       <div className="space-y-2">
         <h3 className="font-medium">warframe.market prices</h3>
         <p className="text-oro-400">
-          warframe.market refuses requests coming straight from a web page, so prices go through a small personal proxy (a free Cloudflare
-          Worker). You only set it up once.
+          warframe.market refuses requests coming straight from a web page, so prices go through a small personal proxy hosted for free
+          on Deno Deploy. You only set it up once. (A Cloudflare Worker does not work: warframe.market blocks it with HTTP 403.)
         </p>
         {DEFAULT_PROXY && (
           <p className="text-oro-400">
@@ -29,7 +29,7 @@ export default function WarframeSettings() {
         <div className="flex flex-wrap gap-2">
           <input
             className="min-w-72 flex-1"
-            placeholder="https://wfm-proxy.<your-account>.workers.dev"
+            placeholder="https://wfm-proxy.<your-org>.deno.net"
             value={draft}
             onChange={(e) => setDraft(e.target.value.trim())}
             aria-label="Proxy URL"
@@ -58,40 +58,39 @@ export default function WarframeSettings() {
         <summary className="cursor-pointer font-medium">How to create the proxy (free, about 5 minutes)</summary>
         <ol className="mt-3 list-decimal space-y-2 pl-5 text-oro-300">
           <li>
-            Create a free account on{' '}
-            <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noreferrer">
-              dash.cloudflare.com
-            </a>
-            .
+            Open{' '}
+            <a href="https://console.deno.com" target="_blank" rel="noreferrer">
+              console.deno.com
+            </a>{' '}
+            and sign in with GitHub (free).
           </li>
           <li>
-            Open <b>Compute (Workers)</b> → <b>Workers &amp; Pages</b> → <b>Create</b> → <b>Start with Hello World</b>, name it{' '}
-            <code>wfm-proxy</code>, then <b>Deploy</b>.
+            On the <b>Applications</b> page, click <b>New Playground</b> (the “Hello World” one).
           </li>
           <li>
-            Click <b>Edit code</b>, delete everything, paste the code below and click <b>Deploy</b>.
+            In the editor, delete everything, paste the code below, then click <b>Deploy</b>.
             <div className="mt-2 flex items-center gap-2">
               <button
                 className="btn btn-sm"
                 onClick={async () => {
-                  await navigator.clipboard.writeText(workerCode)
+                  await navigator.clipboard.writeText(proxyCode)
                   setCopied(true)
                   setTimeout(() => setCopied(false), 2000)
                 }}
               >
-                {copied ? '✓ Copied' : 'Copy worker code'}
+                {copied ? '✓ Copied' : 'Copy proxy code'}
               </button>
-              <span className="text-xs text-oro-500">{workerCode.split('\n').length} lines</span>
+              <span className="text-xs text-oro-500">{proxyCode.split('\n').length} lines</span>
             </div>
-            <pre className="mt-2 max-h-40 overflow-auto rounded border border-oro-800 bg-oro-900 p-2 text-[11px] leading-snug">{workerCode}</pre>
+            <pre className="mt-2 max-h-40 overflow-auto rounded border border-oro-800 bg-oro-900 p-2 text-[11px] leading-snug">{proxyCode}</pre>
           </li>
           <li>
-            Recommended: in the Worker's <b>Settings → Variables and Secrets</b>, add a text variable <code>ALLOWED_ORIGIN</code> ={' '}
-            <code>{origin}</code> so only this site can use it, then deploy again.
+            Optional: rename the app (e.g. <code>wfm-proxy</code>) in its settings. Recommended: in its <b>Environment Variables</b>, add{' '}
+            <code>ALLOWED_ORIGIN</code> = <code>{origin}</code> so only this site can use it, then deploy again.
           </li>
           <li>
-            Copy the Worker URL shown on its page (like <code>https://wfm-proxy.&lt;your-account&gt;.workers.dev</code>), paste it in the field
-            above, click <b>Save</b>, then <b>Test</b>.
+            Copy the app URL shown on its page (it ends with <code>.deno.net</code> or <code>.deno.dev</code>). Opening it should show{' '}
+            <code>{'{"ok":true,...}'}</code>. Paste it in the field above, click <b>Save</b>, then <b>Test</b>.
           </li>
           <li>
             Optional, to use it on every device without typing it again: in the GitHub repository, <b>Settings → Secrets and variables → Actions

@@ -80,3 +80,15 @@ describe('fetchTop errors', () => {
     }
   })
 })
+
+describe('describeHttpError', () => {
+  it('explains a proxy blocked by warframe.market', async () => {
+    const { describeHttpError } = await import('./market')
+    const html = new Response('<html><title>Attention Required! | Cloudflare</title></html>', { status: 403 })
+    expect(await describeHttpError(html, true)).toMatch(/Proxy reached, but warframe.market refuses it \(HTTP 403: blocked by Cloudflare\)/)
+    const proxied = new Response(JSON.stringify({ error: 'blocked by warframe.market (HTTP 403)' }), { status: 403 })
+    expect(await describeHttpError(proxied, true)).toMatch(/blocked by warframe.market/)
+    expect(await describeHttpError(new Response('', { status: 404 }), false)).toBe('Item not found on warframe.market')
+    expect(await describeHttpError(new Response('{"error":"x"}', { status: 500 }), true)).toBe('HTTP 500: x')
+  })
+})

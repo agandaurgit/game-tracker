@@ -1,4 +1,5 @@
 /**
+ * NOTE: warframe.market blocks requests coming from Cloudflare Workers (HTTP 403). Use deno-proxy.ts instead.
  * Optional Cloudflare Worker: forwards read-only requests to the warframe.market API
  * and adds the CORS headers browsers need. Only needed if direct calls are blocked.
  *
