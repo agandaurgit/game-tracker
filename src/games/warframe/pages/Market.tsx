@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Empty } from '../../../shared/ui'
 import { BlockedHint, MarketLink, Plat, PriceCell, useDbCtx, usePrices, PriceSourceNote } from '../components/common'
 import { computeSurplus } from '../logic/crafting'
+import { AddToBuy, searchTradables, useTradables } from '../components/buy'
 import { useWf, wfSnapshot } from '../store/store'
 
 export function Market() {
@@ -21,26 +22,20 @@ export function Market() {
   const totalPlat = rows.reduce((a, r) => a + (r.slug ? (prices.get(r.slug)?.sell ?? 0) * r.count : 0), 0)
   const totalDucats = rows.reduce((a, r) => a + r.ducats * r.count, 0)
 
-  const tradables = useMemo(() => {
-    const out: Array<[string, string]> = []
-    for (const i of db.items) if (i.slug) out.push([i.name + ' Set', i.slug])
-    for (const r of Object.values(db.recipes)) if (r.slug) out.push([r.name, r.slug])
-    for (const p of Object.values(db.parts)) if (p.slug) out.push([p.name, p.slug])
-    for (const [n, r] of Object.entries(db.relics)) if (r.slug) out.push([`${n} Relic`, r.slug])
-    return [...new Map(out.map(([n, s]) => [s, n])).entries()].map(([s, n]) => ({ slug: s, name: n }))
-  }, [db])
-  const hits = query.trim().length >= 2 ? tradables.filter((t) => t.name.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 15) : []
+  const tradables = useTradables()
+  const hits = searchTradables(tradables, query, 15)
 
   return (
     <div className="space-y-6">
       <section className="space-y-3">
         <h1 className="text-xl font-semibold">Price check</h1>
-        <input placeholder="Search a set, part, blueprint or relic…" value={query} onChange={(e) => setQuery(e.target.value)} className="w-full max-w-md" />
+        <input placeholder="Search any tradable item: set, part, relic, mod, arcane…" value={query} onChange={(e) => setQuery(e.target.value)} className="w-full max-w-md" />
         <ul className="space-y-1 text-sm">
           {hits.map((h) => (
             <li key={h.slug} className="flex flex-wrap items-center gap-3">
               <span className="min-w-64">{h.name}</span>
               <PriceCell slug={h.slug} showStats />
+              <AddToBuy slug={h.slug} name={h.name} maxRank={h.maxRank} compact />
             </li>
           ))}
         </ul>

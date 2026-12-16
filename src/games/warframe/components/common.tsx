@@ -151,6 +151,11 @@ export function PriceCell({ slug, showStats = false }: { slug?: string; showStat
           <Plat value={top?.sell} />
         </span>
       )}
+      {top?.sellMax != null && (
+        <span className="text-xs text-oro-400" title="Lowest sell at max rank">
+          max rank <Plat value={top.sellMax} />
+        </span>
+      )}
       {showStats && top && (top.avg48h != null || top.avg90d != null) && (
         <span className="text-xs text-oro-400" title="Average price of closed trades">
           avg 48h {top.avg48h ?? '—'} · 90d {top.avg90d ?? '—'}

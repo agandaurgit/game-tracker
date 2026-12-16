@@ -6,11 +6,13 @@ Site : https://agandaurgit.github.io/game-tracker/
 
 ## Warframe
 
+- **To-Do** : les tâches quotidiennes et hebdomadaires de la [checklist TipsyContent](https://tipsycontent.com/warframe/checklist), décochées automatiquement au reset (00:00 UTC ; lundi 00:00 UTC pour les hebdos), avec compte à rebours. Les tâches « Other » se décochent à la main. Tâches masquables et réordonnables.
 - **Collection** : ~820 objets qui donnent de la mastery (warframes, armes, compagnons, archwings, necramechs, modulaires). Possédé, maîtrisé, favori, Helminth, Catalyst/Reactor, formas. Filtres et actions groupées.
 - **Fiche objet** : blueprints et pièces possédés/construits, ressources de chaque pièce, reliques qui donnent les pièces Prime (vaulted ou non), ducats, prix warframe.market.
 - **Wishlist** : liste ordonnée ; pièces, ressources, crédits et platine qu'il manque. Le stock est attribué en priorité au premier objet.
 - **Resources** : ton stock et ce qui manque pour la wishlist.
 - **Relics** : reliques à ouvrir pour les pièces manquantes, et ton inventaire de reliques.
+- **Buy list** : liste de courses. Depuis la Wishlist (pièces manquantes ou set complet, le moins cher est mis en avant) ou par recherche dans tout le catalogue warframe.market, avec quantité et rang (non classé / max) pour les mods et arcanes. Totaux au prix de vente le plus bas et à la moyenne 48 h. « Bought » ajoute les pièces à ta collection.
 - **Market** : vérification de prix (prix plancher, moyennes 48 h et 90 jours) et liste de ce que tu peux revendre (platine et ducats).
 - **Builder** : choix des mods, rangs, aura/stance, exilus, polarités actuelles, Reactor/Catalyst ; calcule le nombre minimal de formas et où les poser. Gère les armes rang 40 (Kuva, Tenet, Coda).
 

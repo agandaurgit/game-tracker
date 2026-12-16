@@ -6,6 +6,7 @@ import { computeNeeds, type ItemNeeds } from '../logic/crafting'
 import { fetchResurgence } from '../logic/market'
 import { useWf, wfSnapshot } from '../store/store'
 import type { Db } from '../data/db'
+import { WishBuy } from '../components/buy'
 
 /** Market slugs of what is missing (blueprints and parts), with counts. */
 export function missingSlugs(db: Db, n: ItemNeeds): Array<[string, number]> {
@@ -35,7 +36,10 @@ export function Wishlist() {
     [db, store.wishlist, store.items, store.bps, store.parts, store.resources],
   )
   const byId = new Map(summary.perItem.map((n) => [n.id, n]))
-  const allSlugs = summary.perItem.flatMap((n) => missingSlugs(db, n).map(([s]) => s))
+  const allSlugs = [
+    ...summary.perItem.flatMap((n) => missingSlugs(db, n).map(([s]) => s)),
+    ...store.wishlist.flatMap((id) => db.itemById.get(id)?.slug ?? []),
+  ]
   const { prices: priceMap, blocked } = usePrices(allSlugs)
   const platFor = (n: ItemNeeds) => {
     let total = 0
@@ -126,6 +130,7 @@ export function Wishlist() {
                   )}
                 </div>
               )}
+              {!owned && <WishBuy itemId={id} needs={n} prices={priceMap} />}
               <div className="flex gap-1">
                 <button className="btn btn-sm" onClick={() => store.moveWish(idx, idx - 1)} disabled={idx === 0} aria-label="Move up">
                   ▲

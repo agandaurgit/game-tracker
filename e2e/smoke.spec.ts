@@ -87,6 +87,6 @@ test('prices show everywhere even with a broken proxy saved', async ({ page }) =
   await expect(page.getByText(/avg 48h 51.4 · 90d 59.8/).first()).toBeVisible()
   await expect(page.getByText('7 p').first()).toBeVisible()
   await page.goto('#/warframe/market')
-  await page.getByPlaceholder(/Search a set/).fill('ash prime set')
+  await page.getByPlaceholder(/Search any tradable item/).fill('ash prime set')
   await expect(page.getByText('49 p').first()).toBeVisible()
 })

@@ -250,6 +250,8 @@ export async function fetchTop(slug: string, base = '', force = false): Promise<
         source: 'live',
         avg48h: avg?.avg48h ?? null,
         avg90d: avg?.avg90d ?? null,
+        sellMax: avg?.sellMax ?? null,
+        avg48hMax: avg?.avg48hMax ?? null,
       }
       cache()[slug] = { ...cache()[slug], top }
       persist()

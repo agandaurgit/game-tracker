@@ -9,11 +9,15 @@ import { Resources } from './pages/Resources'
 import { Relics } from './pages/Relics'
 import { Market } from './pages/Market'
 import { Builder } from './pages/Builder'
+import { Todo } from './pages/Todo'
+import { BuyList } from './pages/BuyList'
 
 const TABS: Array<[string, string]> = [
   ['', 'Dashboard'],
+  ['todo', 'To-Do'],
   ['collection', 'Collection'],
   ['wishlist', 'Wishlist'],
+  ['buy', 'Buy list'],
   ['resources', 'Resources'],
   ['relics', 'Relics'],
   ['market', 'Market'],
@@ -47,6 +51,8 @@ export default function WarframeRoutes() {
             <Route path="collection" element={<Collection />} />
             <Route path="item/:id" element={<ItemDetail />} />
             <Route path="wishlist" element={<Wishlist />} />
+            <Route path="todo" element={<Todo />} />
+            <Route path="buy" element={<BuyList />} />
             <Route path="resources" element={<Resources />} />
             <Route path="relics" element={<Relics />} />
             <Route path="market" element={<Market />} />

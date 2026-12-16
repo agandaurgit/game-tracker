@@ -1,7 +1,10 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge, ProgressBar, Stat } from '../../../shared/ui'
-import { ItemLink, useDbCtx } from '../components/common'
+import { ItemLink, Plat, useDbCtx, usePrices } from '../components/common'
+import { CHECKLIST } from '../data/checklist'
+import { buyTotals } from '../logic/buylist'
+import { isDone, useNow } from './Todo'
 import { CATEGORIES } from '../data/types'
 import { computeNeeds } from '../logic/crafting'
 import { masteryForRank, masteryStats, rankForMastery, rankLabel } from '../logic/mastery'
@@ -28,6 +31,12 @@ export function Dashboard() {
       .filter((n) => n.blueprints.size === 0 && n.parts.size === 0 && n.items.size === 0)
   }, [db, store.items, store.bps, store.parts, store.resources])
 
+  const now = useNow(60_000)
+  const pending = (reset: 'daily' | 'weekly') =>
+    CHECKLIST.filter((t) => t.reset === reset && !store.checklist.hidden.includes(t.id) && !isDone(store.checklist.done, t, now)).length
+  const { prices: buyPrices } = usePrices(store.buyList.map((l) => l.slug))
+  const buy = buyTotals(store.buyList, buyPrices)
+
   const resurgenceItems = db.items.filter((i) => i.prime && resurgence.some((r) => r.startsWith(i.name)) && !store.items[i.id]?.mastered)
 
   return (
@@ -45,6 +54,22 @@ export function Dashboard() {
           value={rankLabel(rank)}
           hint={`${(masteryForRank(rank + 1) - stats.done).toLocaleString()} XP to next rank · star chart, intrinsics and other sources not counted`}
         />
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+        <Link to="/warframe/todo" className="block hover:no-underline">
+          <Stat label="Dailies left" value={pending('daily')} hint="To-Do · resets at 00:00 UTC" />
+        </Link>
+        <Link to="/warframe/todo" className="block hover:no-underline">
+          <Stat label="Weeklies left" value={pending('weekly')} hint="To-Do · resets Monday 00:00 UTC" />
+        </Link>
+        <Link to="/warframe/buy" className="block hover:no-underline">
+          <Stat
+            label="Buy list"
+            value={<Plat value={store.buyList.length ? buy.sell : null} />}
+            hint={`${store.buyList.length} line(s)${buy.unknownSell ? ` · ${buy.unknownSell} price(s) unknown` : ''}`}
+          />
+        </Link>
       </div>
 
       <section className="card space-y-3">
