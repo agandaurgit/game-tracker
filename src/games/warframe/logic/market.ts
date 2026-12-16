@@ -31,6 +31,9 @@ export interface TopPrice {
   /** Averages of closed trades (from the snapshot) */
   avg48h?: number | null
   avg90d?: number | null
+  /** Ranked items (mods, arcanes): lowest sell and 48h average at max rank; the fields above are rank 0 */
+  sellMax?: number | null
+  avg48hMax?: number | null
 }
 
 export interface PriceStats {
@@ -47,12 +50,14 @@ export interface PriceStats {
 interface V2Order {
   type?: 'sell' | 'buy'
   platinum: number
+  rank?: number
   user?: { status?: string }
 }
 
-export function parseTop(json: unknown): Omit<TopPrice, 'at'> {
+/** Lowest online sell / highest online buy. With `rank`, only orders at that rank (mods, arcanes). */
+export function parseTop(json: unknown, rank?: number): Omit<TopPrice, 'at'> {
   const data = (json as { data?: { sell?: V2Order[]; buy?: V2Order[] } })?.data ?? {}
-  const online = (o: V2Order) => !o.user?.status || o.user.status !== 'offline'
+  const online = (o: V2Order) => (!o.user?.status || o.user.status !== 'offline') && (rank == null || o.rank == null || o.rank === rank)
   const sell = (data.sell ?? []).filter(online).map((o) => o.platinum)
   const buy = (data.buy ?? []).filter(online).map((o) => o.platinum)
   return {
@@ -65,6 +70,7 @@ export function parseTop(json: unknown): Omit<TopPrice, 'at'> {
 interface StatRow {
   volume: number
   avg_price: number
+  mod_rank?: number
   median?: number
   order_type?: string
 }
@@ -75,11 +81,12 @@ const weightedAvg = (rows: StatRow[]) => {
   return { avg: Math.round((rows.reduce((a, r) => a + r.avg_price * r.volume, 0) / vol) * 10) / 10, vol }
 }
 
-export function parseStats(json: unknown): Omit<PriceStats, 'at'> {
+/** Volume-weighted averages of closed trades. Ranked items: only rows at `rank` (rank 0 by default). */
+export function parseStats(json: unknown, rank?: number): Omit<PriceStats, 'at'> {
   const closed = (json as { payload?: { statistics_closed?: Record<string, StatRow[]> } })?.payload?.statistics_closed ?? {}
-  // Closed statistics only hold completed trades; keep the default (no mod rank / sell side) rows.
-  const h48 = weightedAvg(closed['48hours'] ?? [])
-  const d90 = weightedAvg(closed['90days'] ?? [])
+  const pick = (rows: StatRow[]) => (rows.some((r) => r.mod_rank != null) ? rows.filter((r) => r.mod_rank === (rank ?? 0)) : rows)
+  const h48 = weightedAvg(pick(closed['48hours'] ?? []))
+  const d90 = weightedAvg(pick(closed['90days'] ?? []))
   return { avg48h: h48.avg, avg90d: d90.avg, volume48h: h48.vol, volume90d: d90.vol }
 }
 
@@ -128,6 +135,8 @@ export function snapshotTopSync(slug: string, snap: { at: string; p: Record<stri
     source: 'snapshot',
     avg48h: row[2] ?? null,
     avg90d: row[3] ?? null,
+    sellMax: row[4] ?? null,
+    avg48hMax: row[5] ?? null,
   }
 }
 export function cachedStats(slug: string): PriceStats | undefined {

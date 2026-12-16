@@ -8,8 +8,35 @@ export interface PriceSnapshot {
   platform: string
   /** Game id (blueprint / part) -> warframe.market slug, from the market catalog */
   ids: Record<string, string>
-  /** slug -> [lowest online sell, highest online buy, 48h average, 90 days average] */
-  p: Record<string, [number | null, number | null, number | null, number | null]>
+  /**
+   * slug -> [lowest online sell, highest online buy, 48h average, 90 days average, (ranked items:) lowest sell at max rank, 48h average at max rank].
+   * For ranked items (mods, arcanes) the first four values are for rank 0.
+   */
+  p: Record<string, Array<number | null>>
+  /** Whole tradable catalog: slug -> [English name, max rank (0 = not ranked), kind] */
+  c?: Record<string, [string, number, CatalogKind]>
+}
+
+export type CatalogKind = 'arcane' | 'mod' | 'set' | 'part' | 'relic' | 'other'
+
+export interface CatalogEntry {
+  slug: string
+  name: string
+  maxRank: number
+  kind: CatalogKind
+}
+
+let catalogCache: { snap: PriceSnapshot; list: CatalogEntry[] } | null = null
+/** Tradable items of the loaded snapshot, sorted by name (empty before it loads). */
+export function catalog(): CatalogEntry[] {
+  const snap = loaded
+  if (!snap?.c) return []
+  if (catalogCache?.snap !== snap) {
+    const list = Object.entries(snap.c).map(([slug, [name, maxRank, kind]]) => ({ slug, name, maxRank, kind }))
+    list.sort((a, b) => a.name.localeCompare(b.name))
+    catalogCache = { snap, list }
+  }
+  return catalogCache.list
 }
 
 export const PRICES_URL: string =

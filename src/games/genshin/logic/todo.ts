@@ -100,9 +100,4 @@ export function defaultSort(tasks: AutoTask[], day: number): AutoTask[] {
   )
 }
 
-/** Applies the user's order: known keys first in that order, new tasks after in default order. */
-export function applyOrder<T extends { key: string }>(items: T[], order: string[]): T[] {
-  const pos = new Map(order.map((k, i) => [k, i]))
-  const known = items.filter((t) => pos.has(t.key)).sort((a, b) => pos.get(a.key)! - pos.get(b.key)!)
-  return [...known, ...items.filter((t) => !pos.has(t.key))]
-}
+export { applyOrder } from '../../../shared/order'

@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { STORAGE_PREFIX } from '../../../shared/storage'
-import { emptyState, type Build, type ItemState, type WfSettings, type WfState } from './types'
+import { emptyState, type Build, type BuyLine, type ItemState, type WfSettings, type WfState } from './types'
 
 export const WF_STORAGE_KEY = `${STORAGE_PREFIX}warframe:v1`
 
@@ -25,8 +25,20 @@ interface Actions {
   saveBuild: (b: Build) => void
   deleteBuild: (id: string) => void
   setSettings: (patch: Partial<WfSettings>) => void
+  toggleTask: (id: string, period: string) => void
+  uncheckTasks: (ids: string[]) => void
+  hideTask: (id: string, hidden: boolean) => void
+  setTaskOrder: (order: string[]) => void
+  addBuy: (lines: Array<Omit<BuyLine, 'id'>>) => void
+  updateBuy: (id: string, patch: Partial<BuyLine>) => void
+  removeBuy: (id: string) => void
+  /** removes the line and adds what it gives to the inventory */
+  markBought: (id: string) => void
   reset: () => void
 }
+
+let seq = 0
+const newId = () => `b${Date.now().toString(36)}${(seq++).toString(36)}`
 
 export type WfStore = WfState & Actions
 
@@ -66,6 +78,49 @@ export const useWf = create<WfStore>()(
         set((s) => ({ builds: [...s.builds.filter((x) => x.id !== b.id), { ...b, updatedAt: new Date().toISOString() }] })),
       deleteBuild: (id) => set((s) => ({ builds: s.builds.filter((b) => b.id !== id) })),
       setSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
+      toggleTask: (id, period) =>
+        set((s) => {
+          const done = { ...s.checklist.done }
+          if (done[id] === period) delete done[id]
+          else done[id] = period
+          return { checklist: { ...s.checklist, done } }
+        }),
+      uncheckTasks: (ids) =>
+        set((s) => {
+          const done = { ...s.checklist.done }
+          ids.forEach((i) => delete done[i])
+          return { checklist: { ...s.checklist, done } }
+        }),
+      hideTask: (id, hidden) =>
+        set((s) => ({
+          checklist: { ...s.checklist, hidden: hidden ? [...new Set([...s.checklist.hidden, id])] : s.checklist.hidden.filter((h) => h !== id) },
+        })),
+      setTaskOrder: (order) => set((s) => ({ checklist: { ...s.checklist, order } })),
+      addBuy: (lines) =>
+        set((s) => {
+          const list = [...s.buyList]
+          for (const l of lines) {
+            // same item, rank and origin: add to the quantity
+            const same = list.find((x) => x.slug === l.slug && x.rank === l.rank && !x.from && !l.from)
+            if (same) Object.assign(same, { qty: same.qty + l.qty })
+            else list.push({ ...l, id: newId() })
+          }
+          return { buyList: list.map((x) => ({ ...x })) }
+        }),
+      updateBuy: (id, patch) => set((s) => ({ buyList: s.buyList.map((l) => (l.id === id ? { ...l, ...patch } : l)) })),
+      removeBuy: (id) => set((s) => ({ buyList: s.buyList.filter((l) => l.id !== id) })),
+      markBought: (id) =>
+        set((s) => {
+          const line = s.buyList.find((l) => l.id === id)
+          if (!line) return s
+          let { bps, parts, items } = s
+          for (const c of line.credit ?? []) {
+            if (c.kind === 'bp') bps = setCount(bps, c.id, (bps[c.id] ?? 0) + c.count)
+            else if (c.kind === 'part') parts = setCount(parts, c.id, (parts[c.id] ?? 0) + c.count)
+            else items = { ...items, [c.id]: { ...items[c.id], owned: true } }
+          }
+          return { bps, parts, items, buyList: s.buyList.filter((l) => l.id !== id) }
+        }),
       reset: () => set(emptyState()),
     }),
     {
@@ -86,4 +141,6 @@ export const wfSnapshot = (s: WfStore): WfState => ({
   wishlist: s.wishlist,
   builds: s.builds,
   settings: s.settings,
+  checklist: s.checklist,
+  buyList: s.buyList,
 })

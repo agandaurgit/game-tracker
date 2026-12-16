@@ -1,15 +1,16 @@
 /**
  * Price snapshot: reads the lowest online sell / highest online buy price (and 48h / 90 days averages)
- * of every tradable set, part, blueprint and relic from warframe.market, and writes one compact JSON file.
+ * of every tradable item of warframe.market (sets, parts, relics, mods, arcanes…), and writes one compact JSON file
+ * with the catalog (names, max ranks) used by the Buy list search. Ranked items get rank 0 and max rank prices.
  *
  * Runs in GitHub Actions (warframe.market blocks browsers and Cloudflare Workers, but not GitHub runners).
- * Usage: tsx scripts/fetch-prices.ts <output.json> [--limit N]
+ * Usage: tsx scripts/fetch-prices.ts <output.json> [--limit N] [--only slug1,slug2]  (--only: test run on a few items)
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { WfDb } from '../src/games/warframe/data/types'
 import { parseStats, parseTop } from '../src/games/warframe/logic/market'
-import type { PriceSnapshot } from '../src/games/warframe/logic/snapshot'
+import type { CatalogKind, PriceSnapshot } from '../src/games/warframe/logic/snapshot'
 
 const API = 'https://api.warframe.market'
 const INTERVAL = 360 // ms between requests (API limit: 3 per second)
@@ -18,6 +19,8 @@ const HEADERS = { Accept: 'application/json', Platform: 'pc', Language: 'en', 'U
 const out = process.argv[2] ?? 'prices/warframe-prices.json'
 const limitArg = process.argv.indexOf('--limit')
 const limit = limitArg > 0 ? Number(process.argv[limitArg + 1]) : Infinity
+const onlyArg = process.argv.indexOf('--only')
+const only = onlyArg > 0 ? process.argv[onlyArg + 1].split(',').filter(Boolean) : null
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 let last = 0
@@ -46,7 +49,14 @@ async function get(path: string): Promise<unknown | null> {
 const db: WfDb = JSON.parse(readFileSync(join(process.cwd(), 'public', 'data', 'warframe', 'db.json'), 'utf8'))
 
 // 1. Catalog: valid slugs, and game ids -> slugs (fixes names that do not follow the usual pattern)
-const catalog = (await get('/v2/items')) as { data: Array<{ slug: string; gameRef?: string }> }
+interface CatalogItem {
+  slug: string
+  gameRef?: string
+  tags?: string[]
+  maxRank?: number
+  i18n?: { en?: { name?: string } }
+}
+const catalog = (await get('/v2/items')) as { data: CatalogItem[] }
 const validSlugs = new Set(catalog.data.map((i) => i.slug))
 const slugByGameRef = new Map(catalog.data.filter((i) => i.gameRef).map((i) => [i.gameRef!, i.slug]))
 console.log(`catalog: ${validSlugs.size} items`)
@@ -64,29 +74,54 @@ for (const i of db.items) if (i.slug) equipment.add(i.slug)
 for (const [id, r] of Object.entries(db.recipes)) if (ids[id] ?? r.slug) equipment.add(ids[id] ?? r.slug!)
 for (const [id, p] of Object.entries(db.parts)) if (ids[id] ?? p.slug) equipment.add(ids[id] ?? p.slug!)
 const relics = new Set(Object.values(db.relics).flatMap((r) => (r.slug ? [r.slug] : [])))
-
 const unknown = [...equipment, ...relics].filter((s) => !validSlugs.has(s))
 if (unknown.length) console.log(`not on warframe.market (${unknown.length}): ${unknown.slice(0, 30).join(', ')}`)
 
-// 2. Prices
-const prices: PriceSnapshot['p'] = {}
-const todo = [...[...equipment].map((s) => [s, true] as const), ...[...relics].map((s) => [s, false] as const)]
-  .filter(([s]) => validSlugs.has(s))
-  .slice(0, limit)
-let done = 0
-for (const [slug, withStats] of todo) {
-  const top = parseTop(await get(`/v2/orders/item/${slug}/top`))
-  let avg48: number | null = null
-  let avg90: number | null = null
-  if (withStats) {
-    const stats = await get(`/v1/items/${slug}/statistics`)
-    if (stats) ({ avg48h: avg48, avg90d: avg90 } = parseStats(stats))
-  }
-  prices[slug] = [top.sell, top.buy, avg48, avg90]
-  if (++done % 100 === 0) console.log(`${done}/${todo.length}`)
+// 2. Catalog of everything tradable (Rivens excluded: their price depends on the roll)
+const kindOf = (tags: string[]): CatalogKind =>
+  tags.includes('arcane_enhancement')
+    ? 'arcane'
+    : tags.includes('mod')
+      ? 'mod'
+      : tags.includes('set')
+        ? 'set'
+        : tags.includes('relic')
+          ? 'relic'
+          : tags.includes('component') || tags.includes('blueprint')
+            ? 'part'
+            : 'other'
+const cat: NonNullable<PriceSnapshot['c']> = {}
+for (const i of catalog.data) {
+  const tags = i.tags ?? []
+  if (tags.includes('riven_mod') || i.slug.includes('riven_mod')) continue
+  cat[i.slug] = [i.i18n?.en?.name ?? i.slug, i.maxRank ?? 0, kindOf(tags)]
 }
+console.log(`catalog kept: ${Object.keys(cat).length}, ranked: ${Object.values(cat).filter((c) => c[1] > 0).length}`)
+console.log('sample:', JSON.stringify(catalog.data.slice(0, 2)))
 
-const snapshot: PriceSnapshot = { v: 1, at: new Date().toISOString(), platform: 'pc', ids, p: prices }
+// 3. Prices: our equipment and relics first (most used), then the rest of the catalog
+const order = (only ?? [...new Set([...equipment, ...relics, ...Object.keys(cat)])]).filter((s) => validSlugs.has(s) && cat[s]).slice(0, limit)
+const prices: PriceSnapshot['p'] = {}
+let done = 0
+for (const slug of order) {
+  const maxRank = cat[slug][1]
+  const stats = await get(`/v1/items/${slug}/statistics`)
+  if (maxRank > 0) {
+    const r0 = parseTop(await get(`/v2/orders/item/${slug}/top?rank=0`), 0)
+    const rm = parseTop(await get(`/v2/orders/item/${slug}/top?rank=${maxRank}`), maxRank)
+    const s0 = stats ? parseStats(stats, 0) : null
+    const sm = stats ? parseStats(stats, maxRank) : null
+    prices[slug] = [r0.sell, r0.buy, s0?.avg48h ?? null, s0?.avg90d ?? null, rm.sell, sm?.avg48h ?? null]
+  } else {
+    const top = parseTop(await get(`/v2/orders/item/${slug}/top`))
+    const st = stats ? parseStats(stats) : null
+    prices[slug] = [top.sell, top.buy, st?.avg48h ?? null, st?.avg90d ?? null]
+  }
+  if (++done % 200 === 0) console.log(`${done}/${order.length}`)
+}
+if (only || limit < Infinity) for (const slug of order.slice(0, 40)) console.log(slug, cat[slug], JSON.stringify(prices[slug]))
+
+const snapshot: PriceSnapshot = { v: 1, at: new Date().toISOString(), platform: 'pc', ids, p: prices, c: cat }
 mkdirSync(dirname(out), { recursive: true })
 writeFileSync(out, JSON.stringify(snapshot))
 console.log(`wrote ${Object.keys(prices).length} prices to ${out}`)

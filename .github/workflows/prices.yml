@@ -5,6 +5,11 @@ on:
     # Every 6 hours
     - cron: '41 */6 * * *'
   workflow_dispatch:
+    inputs:
+      only:
+        description: 'Test run: comma-separated warframe.market slugs (prints prices, publishes nothing)'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -16,7 +21,7 @@ concurrency:
 jobs:
   snapshot:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -26,9 +31,16 @@ jobs:
       - run: npm ci
       - run: npm install --no-save @wfcd/items@latest warframe-public-export-plus@latest
       - run: npm run data
+      - name: Test run on a few items
+        if: ${{ github.event.inputs.only != '' && github.event.inputs.only != null }}
+        env:
+          ONLY: ${{ github.event.inputs.only }}
+        run: npx tsx scripts/fetch-prices.ts snapshot/test.json --only "$ONLY"
       - name: Read prices from warframe.market
+        if: ${{ github.event.inputs.only == '' || github.event.inputs.only == null }}
         run: npx tsx scripts/fetch-prices.ts snapshot/warframe-prices.json
       - name: Publish to the prices branch
+        if: ${{ github.event.inputs.only == '' || github.event.inputs.only == null }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
